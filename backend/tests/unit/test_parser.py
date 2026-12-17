@@ -56,7 +56,7 @@ def _build_tls_client_hello(sni: str) -> bytes:
     sni_entry = struct.pack("!BH", 0, len(sni_bytes)) + sni_bytes
     sni_list = struct.pack("!H", len(sni_entry)) + sni_entry
     ext_sni = struct.pack("!HH", 0x0000, len(sni_list)) + sni_list
-    ext_sv = struct.pack("!HHHB", 0x002B, 3, 2, 0x03) + b"\x04"
+    ext_sv = struct.pack("!HHB", 0x002B, 3, 2) + struct.pack("!H", 0x0304)
     exts = ext_sni + ext_sv
 
     body = (
@@ -155,7 +155,8 @@ def test_parse_tls_client_and_server_hello_and_quic() -> None:
     assert pkt.tls.sni == "api.example.org"
     assert pkt.tls.cipher_suites == (0x1301, 0x1302)
     assert 0x0000 in pkt.tls.extensions
-    assert pkt.tls.ja3 is None and pkt.tls.ja4 is None
+    assert pkt.tls.ja3 is not None and len(pkt.tls.ja3) == 32
+    assert pkt.tls.ja4 is not None and pkt.tls.ja4.startswith("t13d020200_")
 
     sh = _build_tls_server_hello()
     sh_frame = _eth_header(0x0800) + _ipv4_packet(
@@ -165,6 +166,7 @@ def test_parse_tls_client_and_server_hello_and_quic() -> None:
     assert spkt is not None and spkt.tls is not None
     assert spkt.tls.is_server_hello is True
     assert spkt.tls.cipher_suites == (0x1301,)
+    assert spkt.tls.ja3s is not None and len(spkt.tls.ja3s) == 32
 
     quic_payload = b"\xc0" + struct.pack("!I", 0x00000001) + (b"\x00" * 16)
     q_frame = _eth_header(0x0800) + _ipv4_packet(
@@ -260,3 +262,41 @@ def test_fragments_truncated_garbage_and_unsupported_linktype() -> None:
     assert parser.stats.skipped == 3  # 2 fragmented + 1 ARP
     assert parser.stats.malformed == 4
     assert parser.stats.unsupported_linktype == 1
+
+
+def test_ja3_reference_vector_and_grease_filtering() -> None:
+    """Verify exact JA3 MD5 against Salesforce reference vector & GREASE removal."""
+    parser = PacketParser()
+    # Reference ClientHello: TLS 1.0 (769), ciphers 47-53-5-10-49161-49162-49171-49172-50-56-19-4,
+    # extensions 0-10-11 (plus GREASE 0x0A0A injected into ciphers, extensions, and curves)
+    sni_b = b"example.com"
+    sni_entry = struct.pack("!BH", 0, len(sni_b)) + sni_b
+    sni_list = struct.pack("!H", len(sni_entry)) + sni_entry
+    ext_sni = struct.pack("!HH", 0x0000, len(sni_list)) + sni_list
+    ext_grease = struct.pack("!HH", 0x2A2A, 0)
+    ext_curves = struct.pack("!HHHHHHH", 0x000A, 10, 8, 0x1A1A, 23, 24, 25)
+    ext_ec_fmt = struct.pack("!HHBB", 0x000B, 2, 1, 0)
+    exts = ext_grease + ext_sni + ext_curves + ext_ec_fmt
+
+    ciphers = (0x0A0A, 47, 53, 5, 10, 49161, 49162, 49171, 49172, 50, 56, 19, 4)
+    ciphers_bytes = struct.pack(f"!H{len(ciphers)}H", len(ciphers) * 2, *ciphers)
+    body = (
+        struct.pack("!H", 0x0301)
+        + (b"\x00" * 32)
+        + b"\x00"
+        + ciphers_bytes
+        + b"\x01\x00"
+        + struct.pack("!H", len(exts))
+        + exts
+    )
+    hs = struct.pack("!B", 0x01) + len(body).to_bytes(3, "big") + body
+    tls_rec = struct.pack("!BHH", 0x16, 0x0301, len(hs)) + hs
+
+    frame = _eth_header(0x0800) + _ipv4_packet(
+        "10.0.0.10", "93.184.216.34", 6, _tcp_segment(50000, 443, TH_SYN, tls_rec)
+    )
+    pkt = parser.parse(1.0, frame, DLT_EN10MB)
+    assert pkt is not None and pkt.tls is not None
+    assert pkt.tls.ja3 == "ada70206e40642a3e4461f35503241d5"
+    assert pkt.tls.ja4 is not None
+    assert pkt.tls.ja4.startswith("t10d120300_")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import struct
 from dataclasses import dataclass
@@ -33,6 +34,28 @@ _IP_PROTO_ICMPV6 = 58
 
 _DNS_PORTS = frozenset({53, 5353})
 _QUIC_PORTS = frozenset({443, 8443})
+
+# RFC 8701 TLS GREASE values excluded from JA3 / JA3S / JA4 fingerprints
+GREASE_VALUES = frozenset(
+    {
+        0x0A0A, 0x1A1A, 0x2A2A, 0x3A3A,
+        0x4A4A, 0x5A5A, 0x6A6A, 0x7A7A,
+        0x8A8A, 0x9A9A, 0xAAAA, 0xBABA,
+        0xCACA, 0xDADA, 0xEAEA, 0xFAFA,
+    }
+)
+
+_TLS_VERSION_JA4 = {
+    0x0304: "13",
+    0x0303: "12",
+    0x0302: "11",
+    0x0301: "10",
+    0x0300: "s3",
+    0x0200: "s2",
+    0xFEFF: "d1",
+    0xFEFD: "d2",
+    0xFEFC: "d3",
+}
 
 
 @dataclass(slots=True)
@@ -113,6 +136,12 @@ def _parse_tls_metadata(payload: bytes) -> TlsMetadata | None:
 
     extensions: list[int] = []
     sni: str | None = None
+    elliptic_curves: list[int] = []
+    ec_point_formats: list[int] = []
+    supported_versions: list[int] = []
+    alpn_protocols: list[str] = []
+    signature_algorithms: list[int] = []
+
     if pos + 2 <= len(body):
         ext_total_len = int.from_bytes(body[pos : pos + 2], "big")
         pos += 2
@@ -129,20 +158,197 @@ def _parse_tls_metadata(payload: bytes) -> TlsMetadata | None:
 
                 if ext_type == 0x0000 and hs_type == 0x01 and len(ext_data) >= 5:
                     sni = _extract_sni(ext_data)
+                elif ext_type == 0x000A and hs_type == 0x01:
+                    elliptic_curves = _extract_uint16_list(ext_data)
+                elif ext_type == 0x000B and hs_type == 0x01:
+                    ec_point_formats = _extract_uint8_list(ext_data)
+                elif ext_type == 0x002B:
+                    if hs_type == 0x01:
+                        supported_versions = _extract_uint8_prefixed_uint16_list(ext_data)
+                    elif len(ext_data) >= 2:
+                        supported_versions = [int.from_bytes(ext_data[0:2], "big")]
+                elif ext_type == 0x0010 and hs_type == 0x01:
+                    alpn_protocols = _extract_alpn(ext_data)
+                elif ext_type == 0x000D and hs_type == 0x01:
+                    signature_algorithms = _extract_uint16_list(ext_data)
 
                 pos += ext_len
+
+    is_ch = hs_type == 0x01
+    is_sh = hs_type == 0x02
+    ja3: str | None = None
+    ja3s: str | None = None
+    ja4: str | None = None
+
+    if is_ch:
+        ja3 = compute_ja3(
+            version=hello_ver,
+            cipher_suites=cipher_suites,
+            extensions=extensions,
+            elliptic_curves=elliptic_curves,
+            ec_point_formats=ec_point_formats,
+        )
+        ja4 = compute_ja4(
+            proto="t",
+            hello_version=hello_ver,
+            supported_versions=supported_versions,
+            sni=sni,
+            cipher_suites=cipher_suites,
+            extensions=extensions,
+            alpn_protocols=alpn_protocols,
+            signature_algorithms=signature_algorithms,
+        )
+    elif is_sh:
+        ja3s = compute_ja3s(
+            version=hello_ver,
+            cipher_suite=cipher_suites[0],
+            extensions=extensions,
+        )
 
     return TlsMetadata(
         version=hello_ver,
         sni=sni,
         cipher_suites=tuple(cipher_suites),
         extensions=tuple(extensions),
-        ja3=None,
-        ja3s=None,
-        ja4=None,
-        is_client_hello=(hs_type == 0x01),
-        is_server_hello=(hs_type == 0x02),
+        ja3=ja3,
+        ja3s=ja3s,
+        ja4=ja4,
+        is_client_hello=is_ch,
+        is_server_hello=is_sh,
     )
+
+
+def _extract_uint16_list(ext_data: bytes) -> list[int]:
+    if len(ext_data) < 2:
+        return []
+    list_len = int.from_bytes(ext_data[0:2], "big")
+    if list_len % 2 != 0 or 2 + list_len > len(ext_data):
+        return []
+    return [
+        int.from_bytes(ext_data[2 + i : 4 + i], "big") for i in range(0, list_len, 2)
+    ]
+
+
+def _extract_uint8_list(ext_data: bytes) -> list[int]:
+    if len(ext_data) < 1:
+        return []
+    list_len = ext_data[0]
+    if 1 + list_len > len(ext_data):
+        return []
+    return list(ext_data[1 : 1 + list_len])
+
+
+def _extract_uint8_prefixed_uint16_list(ext_data: bytes) -> list[int]:
+    if len(ext_data) < 1:
+        return []
+    list_len = ext_data[0]
+    if list_len % 2 != 0 or 1 + list_len > len(ext_data):
+        return []
+    return [
+        int.from_bytes(ext_data[1 + i : 3 + i], "big") for i in range(0, list_len, 2)
+    ]
+
+
+def _extract_alpn(ext_data: bytes) -> list[str]:
+    if len(ext_data) < 2:
+        return []
+    total_len = int.from_bytes(ext_data[0:2], "big")
+    if 2 + total_len > len(ext_data):
+        return []
+    protos: list[str] = []
+    idx = 2
+    end = 2 + total_len
+    while idx < end:
+        plen = ext_data[idx]
+        idx += 1
+        if idx + plen > end:
+            break
+        if plen > 0:
+            protos.append(ext_data[idx : idx + plen].decode("ascii", errors="replace"))
+        idx += plen
+    return protos
+
+
+def compute_ja3(
+    *,
+    version: int,
+    cipher_suites: list[int],
+    extensions: list[int],
+    elliptic_curves: list[int],
+    ec_point_formats: list[int],
+) -> str:
+    """Compute JA3 MD5 digest from TLS ClientHello fields (GREASE filtered)."""
+    ciphers_str = "-".join(str(c) for c in cipher_suites if c not in GREASE_VALUES)
+    exts_str = "-".join(str(e) for e in extensions if e not in GREASE_VALUES)
+    curves_str = "-".join(str(g) for g in elliptic_curves if g not in GREASE_VALUES)
+    fmts_str = "-".join(str(f) for f in ec_point_formats)
+    ja3_raw = f"{version},{ciphers_str},{exts_str},{curves_str},{fmts_str}"
+    return hashlib.md5(ja3_raw.encode("ascii")).hexdigest()
+
+
+def compute_ja3s(
+    *,
+    version: int,
+    cipher_suite: int,
+    extensions: list[int],
+) -> str:
+    """Compute JA3S MD5 digest from TLS ServerHello fields (GREASE filtered)."""
+    exts_str = "-".join(str(e) for e in extensions if e not in GREASE_VALUES)
+    ja3s_raw = f"{version},{cipher_suite},{exts_str}"
+    return hashlib.md5(ja3s_raw.encode("ascii")).hexdigest()
+
+
+def compute_ja4(
+    *,
+    proto: str,
+    hello_version: int,
+    supported_versions: list[int],
+    sni: str | None,
+    cipher_suites: list[int],
+    extensions: list[int],
+    alpn_protocols: list[str],
+    signature_algorithms: list[int],
+) -> str:
+    """Compute JA4 fingerprint ({a}_{b}_{c}) from ClientHello metadata (GREASE filtered)."""
+    non_grease_sv = [v for v in supported_versions if v not in GREASE_VALUES]
+    eff_ver = max(non_grease_sv) if non_grease_sv else hello_version
+    ver_code = _TLS_VERSION_JA4.get(eff_ver, "00")
+
+    sni_code = "d" if sni else "i"
+    clean_ciphers = [c for c in cipher_suites if c not in GREASE_VALUES]
+    clean_exts = [e for e in extensions if e not in GREASE_VALUES]
+
+    cipher_cnt = f"{min(len(clean_ciphers), 99):02d}"
+    ext_cnt = f"{min(len(clean_exts), 99):02d}"
+
+    if alpn_protocols and alpn_protocols[0]:
+        first_alpn = alpn_protocols[0]
+        alpn_code = f"{first_alpn[0]}{first_alpn[-1]}"
+    else:
+        alpn_code = "00"
+
+    part_a = f"{proto}{ver_code}{sni_code}{cipher_cnt}{ext_cnt}{alpn_code}"
+
+    if clean_ciphers:
+        sorted_ciphers = ",".join(f"{c:04x}" for c in sorted(clean_ciphers))
+        part_b = hashlib.sha256(sorted_ciphers.encode("ascii")).hexdigest()[:12]
+    else:
+        part_b = "000000000000"
+
+    # Per JA4 spec, part_c excludes SNI (0x0000) and ALPN (0x0010) from sorted extensions
+    filtered_exts = sorted(e for e in clean_exts if e not in (0x0000, 0x0010))
+    if not filtered_exts and not signature_algorithms:
+        part_c = "000000000000"
+    else:
+        ext_hex = ",".join(f"{e:04x}" for e in filtered_exts)
+        if signature_algorithms:
+            sig_hex = ",".join(f"{s:04x}" for s in signature_algorithms)
+            raw_c = f"{ext_hex}_{sig_hex}"
+        else:
+            raw_c = ext_hex
+        part_c = hashlib.sha256(raw_c.encode("ascii")).hexdigest()[:12]
+
+    return f"{part_a}_{part_b}_{part_c}"
 
 
 def _extract_sni(ext_data: bytes) -> str | None:

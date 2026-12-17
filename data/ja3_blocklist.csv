@@ -1,0 +1,14 @@
+# UMBRA Local JA3 / JA3S / JA4 Blocklist
+#
+# NOTE (Honesty & Offline Policy):
+# This repository ships an EXAMPLE blocklist strictly for automated tests and
+# synthetic replay demonstrations. It does NOT claim to represent an active
+# production threat-intelligence feed.
+#
+# To import a real offline feed (e.g. abuse.ch SSL Blacklist):
+#   1. Download https://sslbl.abuse.ch/blacklist/ja3_fingerprints.csv out-of-band.
+#   2. Append rows matching: ja3_md5,threat_family,abuse.ch_SSLBL,YYYY-MM-DD,notes
+#
+ja3,threat_family,source,date,notes
+ada70206e40642a3e4461f35503241d5,EXAMPLE_TLS10_REFERENCE,EXAMPLE_TEST_CORPUS,2026-12-17,Salesforce JA3 reference vector used for parser/detector verification
+e7d705a3286e19ea42f587b344ee6865,EXAMPLE_C2_CLIENT,EXAMPLE_SYNTHETIC_TEST,2026-12-17,Example synthetic TLS 1.2 ClientHello fingerprint for P6 testing

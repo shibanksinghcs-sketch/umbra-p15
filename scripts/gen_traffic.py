@@ -26,6 +26,8 @@ SCENARIO_NAMES = (
     "beaconing_jittered",
     "dga_dns",
     "dns_tunnel",
+    "exfiltration",
+    "encrypted_malware",
     "benign_background",
     "benign_periodic",
 )
@@ -54,6 +56,33 @@ def _dns_response_bytes(
         qd=[dpkt.dns.DNS.Q(name=qname, type=qtype)],
     )
     return bytes(pkt)
+
+
+def _build_reference_client_hello(sni: str = "c2.example.invalid") -> bytes:
+    """Build TLS 1.0/1.2 ClientHello matching reference JA3 ada70206e40642a3e4461f35503241d5."""
+    import struct
+
+    sni_b = sni.encode("ascii")
+    sni_entry = struct.pack("!BH", 0, len(sni_b)) + sni_b
+    sni_list = struct.pack("!H", len(sni_entry)) + sni_entry
+    ext_sni = struct.pack("!HH", 0x0000, len(sni_list)) + sni_list
+    ext_curves = struct.pack("!HHHHHH", 0x000A, 8, 6, 23, 24, 25)
+    ext_ec_fmt = struct.pack("!HHBB", 0x000B, 2, 1, 0)
+    exts = ext_sni + ext_curves + ext_ec_fmt
+
+    ciphers = (47, 53, 5, 10, 49161, 49162, 49171, 49172, 50, 56, 19, 4)
+    ciphers_bytes = struct.pack(f"!H{len(ciphers)}H", len(ciphers) * 2, *ciphers)
+    body = (
+        struct.pack("!H", 0x0301)
+        + (b"\x33" * 32)
+        + b"\x00"
+        + ciphers_bytes
+        + b"\x01\x00"
+        + struct.pack("!H", len(exts))
+        + exts
+    )
+    hs = struct.pack("!B", 0x01) + len(body).to_bytes(3, "big") + body
+    return struct.pack("!BHH", 0x16, 0x0301, len(hs)) + hs
 
 
 def _write_manifest(
@@ -244,6 +273,54 @@ def generate_scenario(scenario: str, out_dir: Path, *, seed: int = 42) -> tuple[
             expected = ["dga_dns"]
             entities = {"src_ip": "10.10.5.95", "dst_ip": "8.8.4.4"}
             notes = "One-way DNS TXT tunnelling queries (no DNS responses visible)."
+
+        elif scenario == "exfiltration":
+            # 160 large one-way outbound packets over ~6.4s (~200 KB total)
+            for i in range(160):
+                payload = b"EXFIL" + bytes([i & 0xFF]) * (1150 + (i % 120))
+                frame = build_eth_ipv4_tcp_frame(
+                    "10.10.5.77",
+                    "198.51.100.200",
+                    54000,
+                    9000,
+                    flags=TH_ACK | TH_PSH,
+                    payload=payload,
+                )
+                writer.write_packet(base_ts + i * 0.04, frame)
+            expected = ["exfiltration"]
+            entities = {"src_ip": "10.10.5.77", "dst_ip": "198.51.100.200"}
+            notes = "Sustained one-way outbound data transfer without inbound return traffic."
+
+        elif scenario == "encrypted_malware":
+            # TLS ClientHello matching reference JA3 in data/ja3_blocklist.csv + TLS app records
+            ch_bytes = _build_reference_client_hello("update-check.example.invalid")
+            writer.write_packet(
+                base_ts,
+                build_eth_ipv4_tcp_frame(
+                    "10.10.5.88",
+                    "203.0.113.199",
+                    55100,
+                    443,
+                    flags=TH_ACK | TH_PSH,
+                    payload=ch_bytes,
+                ),
+            )
+            for i in range(4):
+                app_rec = b"\x17\x03\x03\x00\x20" + (b"\xab" * 32)
+                writer.write_packet(
+                    base_ts + (i + 1) * 0.15,
+                    build_eth_ipv4_tcp_frame(
+                        "10.10.5.88",
+                        "203.0.113.199",
+                        55100,
+                        443,
+                        flags=TH_ACK | TH_PSH,
+                        payload=app_rec,
+                    ),
+                )
+            expected = ["encrypted_malware"]
+            entities = {"src_ip": "10.10.5.88", "dst_ip": "203.0.113.199"}
+            notes = "TLS ClientHello matching EXAMPLE JA3 blocklist entry (no decryption)."
 
         elif scenario == "benign_background":
             # Normal bidirectional HTTPS + normal DNS browsing

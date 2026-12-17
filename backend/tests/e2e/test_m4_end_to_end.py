@@ -30,7 +30,16 @@ async def test_e2e_synthetic_scenarios_match_manifests(tmp_path: Path) -> None:
         wm = WindowManager(tumbling_sec=5.0, sliding_sec=60.0)
         ctx = DetectorContext(session_id=f"e2e-{manifest['scenario']}", data_origin="SYNTHETIC")
         registry = build_default_registry(
-            Settings(detectors_enabled=["ddos", "scanning", "beaconing", "dga_dns"]),
+            Settings(
+                detectors_enabled=[
+                    "ddos",
+                    "scanning",
+                    "beaconing",
+                    "dga_dns",
+                    "exfiltration",
+                    "encrypted_malware",
+                ]
+            ),
             ctx=ctx,
         )
         aggregator = AlertAggregator(bucket_sec=30.0, cooldown_sec=30.0)

@@ -100,6 +100,15 @@ class WindowFeatures:
     inbound_bytes: int = 0
     outbound_inbound_ratio: float | None = None
 
+    # Encrypted session metadata (TLS/QUIC, no payload decryption)
+    tls_client_hello_count: int = 0
+    tls_server_hello_count: int = 0
+    tls_ja3_hashes: tuple[str, ...] = ()
+    tls_ja3s_hashes: tuple[str, ...] = ()
+    tls_ja4_hashes: tuple[str, ...] = ()
+    tls_snis: tuple[str, ...] = ()
+    quic_packet_count: int = 0
+
     # Adaptive EWMA baseline comparisons
     baseline_warmed_up: bool = False
     baseline_pps_mean: float | None = None

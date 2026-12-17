@@ -11,4 +11,12 @@
   - Created `bench/generate_load.py` (file-only synthetic mixed load generator in `small` 5k / `medium` 25k / `large` 75k profiles) and `bench/run_benchmark.py` (3 repeats per profile, generates `docs/benchmark.md` + `docs/benchmark.json` read by `PipelineHealthPage.tsx`).
   - Wired `python scripts/dev.py bench` and documented measured throughput target in `README.md` (`14,116.5 pps`, `39.54 Mbps`, `29.2–178.0 flows/sec`, `62.5 MB` peak RSS).
 - **Verified:** `python scripts/dev.py bench`, `ruff` (49 files), `mypy`, `tsc --noEmit`, Vitest (5 passed), `vite build`, `pytest` (39 passed).
-- **Next:** Phase 2 (Detectors P5 Exfiltration & P6 Encrypted Malware + real JA3/JA3S/JA4 computation).
+
+## Phase 2: Detectors P5 & P6 + JA3/JA3S/JA4
+- **Done:**
+  - Implemented real RFC 8701 GREASE-filtered `JA3`, `JA3S`, and `JA4` computation in `backend/app/parsing/parser.py`, plus host-pair byte accounting and TLS/QUIC metadata aggregation in `backend/app/windows/manager.py`.
+  - Created `data/ja3_blocklist.csv` (labelled EXAMPLE list + offline abuse.ch SSLBL import instructions) and updated `data/benign_allowlist.yaml` with `benign_exfil_ips/ports/pairs`.
+  - Implemented `ExfiltrationDetector` (`backend/app/detectors/exfiltration.py`), `EncryptedMalwareDetector` (`backend/app/detectors/encrypted_malware.py`), registered both in `backend/app/detectors/registry.py`, and added `exfiltration` + `encrypted_malware` scenarios to `scripts/gen_traffic.py`.
+  - Added unit tests (`backend/tests/unit/test_detectors_p5_p6.py`), JA3 reference vector + GREASE tests in `test_parser.py`, and expanded `test_m4_end_to_end.py` to verify all 6 detectors across all 12 synthetic scenarios.
+- **Verified:** `ruff` (51 source files), `mypy`, `tsc --noEmit`, `pytest` (42 passed).
+- **Next:** Phase 3 (`ml/train_dga.py`, `ml/evaluate.py`, real-capture check, `docs/validation.md`, DGA ML hook behind config flag).

@@ -17,3 +17,13 @@ benign_periodic_ports:
 benign_periodic_ips: []
 
 benign_scanner_ips: []
+
+# Benign high-volume outbound transfer allowlist for P5 Exfiltration detector
+# (e.g., authorized backup targets, CDN/software update mirrors).
+benign_exfil_ips: []
+
+benign_exfil_ports:
+  - 873   # rsync backup service
+  - 2049  # NFS internal storage mirror
+
+benign_exfil_pairs: []

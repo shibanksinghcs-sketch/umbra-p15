@@ -83,6 +83,14 @@ class _ScopeBucket:
     dns_suspicious_qnames: list[str] = field(default_factory=list)
     dns_qnames_sample: list[str] = field(default_factory=list)
 
+    tls_client_hello_count: int = 0
+    tls_server_hello_count: int = 0
+    tls_ja3_hashes: list[str] = field(default_factory=list)
+    tls_ja3s_hashes: list[str] = field(default_factory=list)
+    tls_ja4_hashes: list[str] = field(default_factory=list)
+    tls_snis: list[str] = field(default_factory=list)
+    quic_packet_count: int = 0
+
     def add_packet(
         self,
         pkt: ParsedPacket,
@@ -200,6 +208,35 @@ class _ScopeBucket:
                     ):
                         self.dns_suspicious_qnames.append(cleaned_q)
 
+        if pkt.tls is not None:
+            if pkt.tls.is_client_hello:
+                self.tls_client_hello_count += 1
+            if pkt.tls.is_server_hello:
+                self.tls_server_hello_count += 1
+            if (
+                pkt.tls.ja3
+                and pkt.tls.ja3 not in self.tls_ja3_hashes
+                and len(self.tls_ja3_hashes) < 32
+            ):
+                self.tls_ja3_hashes.append(pkt.tls.ja3)
+            if (
+                pkt.tls.ja3s
+                and pkt.tls.ja3s not in self.tls_ja3s_hashes
+                and len(self.tls_ja3s_hashes) < 32
+            ):
+                self.tls_ja3s_hashes.append(pkt.tls.ja3s)
+            if (
+                pkt.tls.ja4
+                and pkt.tls.ja4 not in self.tls_ja4_hashes
+                and len(self.tls_ja4_hashes) < 32
+            ):
+                self.tls_ja4_hashes.append(pkt.tls.ja4)
+            if pkt.tls.sni and pkt.tls.sni not in self.tls_snis and len(self.tls_snis) < 32:
+                self.tls_snis.append(pkt.tls.sni)
+
+        if pkt.quic is not None and pkt.quic.present:
+            self.quic_packet_count += 1
+
 
 class _BoundedScopeMap:
     """LRU-bounded store of _ScopeBucket entries for one scope within a 5s sub-bucket."""
@@ -249,6 +286,7 @@ class _SubBucket:
     scopes: dict[WindowScope, _BoundedScopeMap] = field(init=False)
     bytes_sent_by_ip: Counter[str] = field(default_factory=Counter)
     bytes_recv_by_ip: Counter[str] = field(default_factory=Counter)
+    pair_bytes: Counter[tuple[str, str]] = field(default_factory=Counter)
 
     def __post_init__(self) -> None:
         self.scopes = {
@@ -313,6 +351,9 @@ class WindowManager:
             cur.bytes_sent_by_ip[pkt.src_ip] += pkt.length
         if len(cur.bytes_recv_by_ip) < 8192 or pkt.dst_ip in cur.bytes_recv_by_ip:
             cur.bytes_recv_by_ip[pkt.dst_ip] += pkt.length
+        pair_key = (pkt.src_ip, pkt.dst_ip)
+        if len(cur.pair_bytes) < 8192 or pair_key in cur.pair_bytes:
+            cur.pair_bytes[pair_key] += pkt.length
 
         reverse_in_cur = (
             cur.bytes_sent_by_ip.get(pkt.dst_ip, 0) > 0
@@ -365,6 +406,7 @@ class WindowManager:
                     window_end=cur.end_ts,
                     sent_counter=cur.bytes_sent_by_ip,
                     recv_counter=cur.bytes_recv_by_ip,
+                    pair_counter=cur.pair_bytes,
                     update_baselines=True,
                 )
                 out.append(wf)
@@ -377,9 +419,14 @@ class WindowManager:
 
         agg_sent: Counter[str] = Counter()
         agg_recv: Counter[str] = Counter()
+        agg_pairs: Counter[tuple[str, str]] = Counter()
         for b in relevant:
             agg_sent.update(b.bytes_sent_by_ip)
             agg_recv.update(b.bytes_recv_by_ip)
+            agg_pairs.update(b.pair_bytes)
+
+        cur_global_vals = cur.scopes["global"].values()
+        trigger_ingest_ts = cur_global_vals[0].last_ingest_ts if cur_global_vals else None
 
         for scope in _ALL_SCOPES:
             grouped: OrderedDict[str, list[_ScopeBucket]] = OrderedDict()
@@ -399,7 +446,9 @@ class WindowManager:
                     window_end=win_end,
                     sent_counter=agg_sent,
                     recv_counter=agg_recv,
+                    pair_counter=agg_pairs,
                     update_baselines=False,
+                    trigger_ingest_ts=trigger_ingest_ts,
                 )
                 out.append(wf)
 
@@ -415,7 +464,9 @@ class WindowManager:
         window_end: float,
         sent_counter: Counter[str],
         recv_counter: Counter[str],
+        pair_counter: Counter[tuple[str, str]],
         update_baselines: bool,
+        trigger_ingest_ts: float | None = None,
     ) -> WindowFeatures:
         first = buckets[0]
         duration = max(1e-6, window_end - window_start)
@@ -467,6 +518,13 @@ class WindowManager:
         dns_responses_seen = False
         udp_reflector_packets = 0
         udp_reflector_bytes = 0
+        tls_ch_count = 0
+        tls_sh_count = 0
+        tls_ja3: list[str] = []
+        tls_ja3s: list[str] = []
+        tls_ja4: list[str] = []
+        tls_snis: list[str] = []
+        quic_packets = 0
 
         for b in buckets:
             first_ts = min(first_ts, b.first_ts)
@@ -514,6 +572,29 @@ class WindowManager:
                 if len(dns_sample) < _MAX_DNS_SAMPLE:
                     dns_sample.append(q)
 
+            tls_ch_count += b.tls_client_hello_count
+            tls_sh_count += b.tls_server_hello_count
+            for h in b.tls_ja3_hashes:
+                if h not in tls_ja3 and len(tls_ja3) < 32:
+                    tls_ja3.append(h)
+            for h in b.tls_ja3s_hashes:
+                if h not in tls_ja3s and len(tls_ja3s) < 32:
+                    tls_ja3s.append(h)
+            for h in b.tls_ja4_hashes:
+                if h not in tls_ja4 and len(tls_ja4) < 32:
+                    tls_ja4.append(h)
+            for s in b.tls_snis:
+                if s not in tls_snis and len(tls_snis) < 32:
+                    tls_snis.append(s)
+            quic_packets += b.quic_packet_count
+
+        if trigger_ingest_ts is not None:
+            last_ingest_ts = (
+                max(last_ingest_ts, trigger_ingest_ts)
+                if last_ingest_ts is not None
+                else trigger_ingest_ts
+            )
+
         pps = packet_count / duration
         bps = (byte_count * 8.0) / duration
         unique_targets = max(len(targets), len(dst_ips))
@@ -545,6 +626,12 @@ class WindowManager:
             inbound_bytes = sent_counter.get(first.dst_ip, 0)
             outbound_bytes = recv_counter.get(first.dst_ip, byte_count)
             if inbound_bytes > 0:
+                reverse_seen = True
+        elif first.scope == "pair_port" and first.src_ip is not None and first.dst_ip is not None:
+            outbound_bytes = pair_counter.get((first.src_ip, first.dst_ip), byte_count)
+            inbound_bytes = pair_counter.get((first.dst_ip, first.src_ip), 0)
+            if inbound_bytes > 0:
+                outbound_inbound_ratio = outbound_bytes / inbound_bytes
                 reverse_seen = True
 
         # EWMA baseline update/lookup
@@ -585,17 +672,21 @@ class WindowManager:
                 b_pps_z = self.baselines.global_pps.zscore(pps)
                 b_bps_mean = self.baselines.global_bps.mean
                 b_bps_z = self.baselines.global_bps.zscore(bps)
-            elif first.scope in ("src", "dst"):
-                host = first.src_ip if first.scope == "src" else first.dst_ip
+            elif first.scope in ("src", "dst", "pair_port"):
+                host = first.dst_ip if first.scope == "dst" else first.src_ip
                 if host is not None:
                     hp = self.baselines.host_pps.get(host)
                     hb = self.baselines.host_bps.get(host)
+                    hr = self.baselines.host_byte_ratio.get(host)
                     if hp is not None and hb is not None and hp.warmed_up and hb.warmed_up:
                         b_warmed = True
                         b_pps_mean = hp.mean
                         b_pps_z = hp.zscore(pps)
                         b_bps_mean = hb.mean
                         b_bps_z = hb.zscore(bps)
+                    if hr is not None and hr.warmed_up and outbound_inbound_ratio is not None:
+                        b_ratio_mean = hr.mean
+                        b_ratio_z = hr.zscore(outbound_inbound_ratio)
 
         common_ports = tuple(port for port, _ in dport_counts.most_common(5))
         extra_meta: dict[str, float | int | str] = {}
@@ -675,6 +766,13 @@ class WindowManager:
             outbound_bytes=outbound_bytes,
             inbound_bytes=inbound_bytes,
             outbound_inbound_ratio=outbound_inbound_ratio,
+            tls_client_hello_count=tls_ch_count,
+            tls_server_hello_count=tls_sh_count,
+            tls_ja3_hashes=tuple(tls_ja3),
+            tls_ja3s_hashes=tuple(tls_ja3s),
+            tls_ja4_hashes=tuple(tls_ja4),
+            tls_snis=tuple(tls_snis),
+            quic_packet_count=quic_packets,
             baseline_warmed_up=b_warmed,
             baseline_pps_mean=b_pps_mean,
             baseline_pps_zscore=b_pps_z,
