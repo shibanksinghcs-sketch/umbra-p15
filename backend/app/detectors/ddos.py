@@ -100,7 +100,9 @@ class DdosDetector:
                         feature="src_ip_entropy",
                         value=round(window.src_ip_entropy, 3),
                         threshold=self.spoof_entropy_threshold,
-                        description="High source-IP Shannon entropy indicates spoofed or distributed flood",
+                        description=(
+                            "High source-IP Shannon entropy indicates spoofed or distributed flood"
+                        ),
                         evidence_level="indicator",
                     )
                 )
@@ -121,7 +123,10 @@ class DdosDetector:
                 )
 
             if window.baseline_warmed_up:
-                z_strength = min(1.0, max(0.0, window.baseline_pps_zscore / (self.ewma_z_threshold * 2.0)))
+                z_strength = min(
+                    1.0,
+                    max(0.0, window.baseline_pps_zscore / (self.ewma_z_threshold * 2.0)),
+                )
                 signals.append(WeightedSignal("ewma_pps_zscore", 0.10, z_strength))
                 if window.baseline_pps_zscore >= self.ewma_z_threshold:
                     evidence.append(
@@ -139,7 +144,8 @@ class DdosDetector:
             if not window.reverse_seen:
                 missing_discounts["reverse_ack_traffic"] = 0.15
                 visibility_notes.append(
-                    "Reverse-direction SYN-ACK/ACK traffic not observed; victim saturation cannot be directly confirmed."
+                    "Reverse-direction SYN-ACK/ACK traffic not observed; "
+                    "victim saturation cannot be directly confirmed."
                 )
 
             protocol = "TCP"
@@ -179,7 +185,10 @@ class DdosDetector:
                     feature="udp_amplification_inference",
                     value=",".join(str(p) for p in window.udp_reflector_ports),
                     threshold="reflector_ports",
-                    description="Amplification inferred from reflector-port response stream without outbound request visibility",
+                    description=(
+                        "Amplification inferred from reflector-port response stream "
+                        "without outbound request visibility"
+                    ),
                     evidence_level="inferred",
                 )
             )
@@ -199,7 +208,8 @@ class DdosDetector:
             )
             missing_discounts["request_origin_visibility"] = 0.20
             visibility_notes.append(
-                "One-way capture cannot observe original spoofed UDP requests sent to reflectors; amplification is inferred from large reflector responses."
+                "One-way capture cannot observe original spoofed UDP requests sent to "
+                "reflectors; amplification is inferred from large reflector responses."
             )
             protocol = "UDP"
             src_label = "multiple" if window.unique_src_ips > 1 else None
@@ -218,11 +228,13 @@ class DdosDetector:
             evidence=evidence,
             explanation=(
                 f"Detected {subtype} targeting {window.dst_ip}: "
-                f"{window.packet_count} packets ({window.pps:.1f} pps) across {window.unique_src_ips} observed source(s)."
+                f"{window.packet_count} packets ({window.pps:.1f} pps) across "
+                f"{window.unique_src_ips} observed source(s)."
             ),
             recommended_steps=[
                 f"Verify edge ACLs or rate-limiting rules for destination {window.dst_ip}.",
-                "Inspect upstream peering telemetry for source-address validation (BCP 38) or reflector port filtering.",
+                "Inspect upstream peering telemetry for source-address validation (BCP 38) "
+                "or reflector port filtering.",
             ],
             visibility_notes=visibility_notes,
             ctx=self.ctx,

@@ -123,7 +123,10 @@ class ScanningDetector:
             WeightedSignal(
                 "low_pkt_per_target",
                 0.30,
-                max(0.0, min(1.0, 1.0 - (window.packets_per_target - 1.0) / self.max_packets_per_target)),
+                max(
+                    0.0,
+                    min(1.0, 1.0 - (window.packets_per_target - 1.0) / self.max_packets_per_target),
+                ),
             )
         )
 
@@ -148,7 +151,8 @@ class ScanningDetector:
         if not window.reverse_seen:
             missing_discounts["reverse_rst_icmp_responses"] = 0.15
             visibility_notes.append(
-                "Return-path RST or ICMP unreachable responses were not observed; scan classification relies on outbound fan-out."
+                "Return-path RST or ICMP unreachable responses were not observed; "
+                "scan classification relies on outbound fan-out."
             )
 
         fanout_max = max(window.unique_dst_ports, window.unique_dst_ips)

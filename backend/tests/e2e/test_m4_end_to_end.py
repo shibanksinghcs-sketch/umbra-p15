@@ -10,7 +10,7 @@ from scripts.gen_traffic import SCENARIO_NAMES, generate_all
 from app.alerts.aggregator import AlertAggregator
 from app.core.config import Settings
 from app.detectors.base import DetectorContext
-from app.detectors.registry import build_default_registry
+from app.detectors.registry import DetectorRegistry, build_default_registry
 from app.flows.table import FlowRecord, FlowTable
 from app.ingest.pcap_source import PcapReplaySource
 from app.ingest.pipeline import StreamingPipeline
@@ -40,12 +40,12 @@ async def test_e2e_synthetic_scenarios_match_manifests(tmp_path: Path) -> None:
             pkt: ParsedPacket,
             flow: FlowRecord,
             _wm: WindowManager = wm,
-            _reg: object = registry,
+            _reg: DetectorRegistry = registry,
             _agg: AlertAggregator = aggregator,
             _out: list[Alert] = emitted,
         ) -> None:
             for win in _wm.update(pkt, flow):
-                raw_alerts = registry.evaluate(win)
+                raw_alerts = _reg.evaluate(win)
                 _out.extend(_agg.process(raw_alerts))
 
         pipeline = StreamingPipeline(

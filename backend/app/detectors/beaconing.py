@@ -115,7 +115,10 @@ class BeaconingDetector:
             WeightedSignal(
                 "size_consistency",
                 0.25,
-                max(0.0, min(1.0, 1.0 - (window.pkt_size_cv / max(self.max_pkt_size_cv, 1e-6)) * 0.5)),
+                max(
+                    0.0,
+                    min(1.0, 1.0 - (window.pkt_size_cv / max(self.max_pkt_size_cv, 1e-6)) * 0.5),
+                ),
             ),
         ]
 
@@ -124,7 +127,8 @@ class BeaconingDetector:
         if not window.reverse_seen:
             missing_discounts["reverse_c2_responses"] = 0.15
             visibility_notes.append(
-                "Reverse C2 server responses were not observed; periodic behavior inferred from outbound check-ins."
+                "Reverse C2 server responses were not observed; "
+                "periodic behavior inferred from outbound check-ins."
             )
 
         extra_penalty = 0.0
@@ -135,7 +139,8 @@ class BeaconingDetector:
         if is_allowlisted:
             extra_penalty = 0.50
             visibility_notes.append(
-                f"Destination port {window.dst_port} / host {window.dst_ip} matches benign periodic allowlist; confidence downgraded."
+                f"Destination port {window.dst_port} / host {window.dst_ip} "
+                "matches benign periodic allowlist; confidence downgraded."
             )
 
         protocol = "UDP" if window.udp_packets >= window.tcp_packets else "TCP"
@@ -160,12 +165,15 @@ class BeaconingDetector:
             missing_discounts=missing_discounts,
             evidence=evidence,
             explanation=(
-                f"Detected periodic beaconing from {window.src_ip} to {window.dst_ip}:{window.dst_port} "
+                f"Detected periodic beaconing from {window.src_ip} to "
+                f"{window.dst_ip}:{window.dst_port} "
                 f"({window.packet_count} events, period {period_str}, IAT CV={window.iat_cv:.3f})."
             ),
             recommended_steps=[
-                f"Inspect host {window.src_ip} for scheduled tasks or unauthorized outbound beacons to {window.dst_ip}:{window.dst_port}.",
-                "Correlate destination IP/SNI with threat intelligence or authorized update services.",
+                f"Inspect host {window.src_ip} for scheduled tasks or unauthorized outbound "
+                f"beacons to {window.dst_ip}:{window.dst_port}.",
+                "Correlate destination IP/SNI with threat intelligence or "
+                "authorized update services.",
             ],
             visibility_notes=visibility_notes,
             ctx=self.ctx,

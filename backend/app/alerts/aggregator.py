@@ -92,6 +92,14 @@ class AlertAggregator:
         """Return all stored alerts (with merged evidence and escalated severities)."""
         return list(self._buckets.values())
 
+    def get_bucket_alert(self, alert: Alert) -> Alert | None:
+        """Return the active merged alert for the same entity and time bucket, if any."""
+        src_key = alert.src_ip or "*"
+        dst_key = alert.dst_ip or "*"
+        event_ts = alert.last_evidence_ts or alert.timestamp.timestamp()
+        bucket_idx = int(event_ts // self.bucket_sec)
+        return self._buckets.get((alert.threat_class, src_key, dst_key, bucket_idx))
+
     def _merge_into(self, target: Alert, incoming: Alert, hits: int) -> None:
         # Merge flow_ids (capped at 100)
         merged_flows = list(target.flow_ids)

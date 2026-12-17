@@ -207,7 +207,8 @@ class DgaDnsDetector:
         else:
             missing_discounts["dns_responses"] = 0.15
             visibility_notes.append(
-                "DNS resolver responses (NXDOMAIN/NOERROR) were not observed in one-way capture; NXDOMAIN rate unavailable."
+                "DNS resolver responses (NXDOMAIN/NOERROR) were not observed in one-way "
+                "capture; NXDOMAIN rate unavailable."
             )
             signals.append(WeightedSignal("nxdomain_rate", 0.25, 0.5))
 
@@ -251,7 +252,8 @@ class DgaDnsDetector:
                 f"({window.dns_query_count} DNS queries; sample: {sample_str})."
             ),
             recommended_steps=[
-                f"Isolate and inspect host {window.src_ip} for DGA-based malware or DNS C2/exfiltration tools.",
+                f"Isolate and inspect host {window.src_ip} for DGA-based malware "
+                "or DNS C2/exfiltration tools.",
                 "Audit recursive DNS logs for NXDOMAIN spikes and high-volume TXT/NULL queries.",
             ],
             visibility_notes=visibility_notes,

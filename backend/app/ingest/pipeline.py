@@ -46,7 +46,7 @@ class StreamingPipeline:
         if queue_maxsize < 1:
             raise ValueError("queue_maxsize must be at least 1")
         self.source = source
-        self.flow_table = flow_table or FlowTable()
+        self.flow_table = flow_table if flow_table is not None else FlowTable()
         self.queue: asyncio.Queue[ParsedPacket | None] = asyncio.Queue(maxsize=queue_maxsize)
         self.drop_on_full = drop_on_full
         self.on_flow = on_flow

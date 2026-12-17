@@ -70,7 +70,10 @@ def test_ddos_positive_negative_lookalike_and_insufficient_evidence() -> None:
     assert alerts_with_rev[0].confidence > a1.confidence
 
     # Negative (low rate)
-    assert det.update(_base_window(dst_ip="192.168.1.50", packet_count=10, tcp_packets=10, pps=2.0)) == []
+    assert (
+        det.update(_base_window(dst_ip="192.168.1.50", packet_count=10, tcp_packets=10, pps=2.0))
+        == []
+    )
 
     # Benign look-alike (high-rate bidirectional TCP with ACKs)
     lookalike = _base_window(

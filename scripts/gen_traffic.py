@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import Any
 
 import dpkt
+
+from app.schemas.packet import TH_ACK, TH_PSH, TH_SYN
 from scripts.pcap_writer import (
     StreamingPcapWriter,
     build_eth_ipv4_tcp_frame,
     build_eth_ipv4_udp_frame,
 )
-
-from app.schemas.packet import TH_ACK, TH_PSH, TH_SYN
 
 SCENARIO_NAMES = (
     "syn_flood",
@@ -311,7 +311,7 @@ def generate_scenario(scenario: str, out_dir: Path, *, seed: int = 42) -> tuple[
         elif scenario == "benign_periodic":
             # Periodic NTP traffic (port 123) every 3.0s — matches benign_allowlist.yaml
             t = base_ts + 1.0
-            for i in range(12):
+            for _i in range(12):
                 writer.write_packet(
                     t,
                     build_eth_ipv4_udp_frame(

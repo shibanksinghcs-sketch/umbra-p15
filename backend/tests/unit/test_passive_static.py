@@ -14,9 +14,11 @@ PASSIVE_PACKAGES = (
     Path("backend/app/detectors"),
     Path("backend/app/alerts"),
     Path("backend/app/schemas"),
+    Path("backend/app/storage"),
 )
 
 PASSIVE_SCRIPT_FILES = (
+    Path("backend/app/core/session_manager.py"),
     Path("scripts/pcap_writer.py"),
     Path("scripts/gen_traffic.py"),
 )

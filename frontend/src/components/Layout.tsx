@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router";
 import { useHealth } from "../hooks/useHealth";
+import { ErrorBoundary } from "./ErrorBoundary";
 
 const NAV_ITEMS = [
   { to: "/", label: "Live Dashboard", end: true },
@@ -99,14 +100,15 @@ export function Layout() {
           </div>
           <div className="flex items-center gap-3 text-xs font-mono text-slate-400">
             <span>
-              Detectors:{" "}
-              {health ? health.detectors_enabled.length : "—"}
+              Detectors: {health ? health.detectors_enabled.length : "—"}
             </span>
           </div>
         </header>
 
         <div className="p-6 max-w-7xl mx-auto">
-          <Outlet />
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </main>
     </div>

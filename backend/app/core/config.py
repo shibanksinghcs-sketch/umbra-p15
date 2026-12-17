@@ -38,11 +38,16 @@ class Settings(BaseModel):
     app_port: int = Field(default=8000, ge=1, le=65535)
     db_url: str = Field(default="sqlite:///./data/umbra.db", min_length=1)
     upload_dir: Path = Field(default=Path("./data/uploads"))
+    samples_dir: Path = Field(default=Path("./data/samples"))
     max_upload_mb: int = Field(default=100, ge=1, le=4096)
     queue_maxsize: int = Field(default=10000, ge=1)
     flow_idle_timeout: float = Field(default=30.0, gt=0.0)
     flow_active_timeout: float = Field(default=120.0, gt=0.0)
     max_flows: int = Field(default=100000, ge=1)
+    retention_max_sessions: int = Field(default=50, ge=1)
+    retention_max_alerts: int = Field(default=5000, ge=10)
+    retention_max_flows: int = Field(default=50000, ge=100)
+    retention_max_metrics: int = Field(default=5000, ge=10)
     log_level: LogLevel = "INFO"
     detectors_enabled: list[str] = Field(
         default_factory=lambda: [
@@ -91,11 +96,16 @@ class Settings(BaseModel):
             "APP_PORT": "app_port",
             "DB_URL": "db_url",
             "UPLOAD_DIR": "upload_dir",
+            "SAMPLES_DIR": "samples_dir",
             "MAX_UPLOAD_MB": "max_upload_mb",
             "QUEUE_MAXSIZE": "queue_maxsize",
             "FLOW_IDLE_TIMEOUT": "flow_idle_timeout",
             "FLOW_ACTIVE_TIMEOUT": "flow_active_timeout",
             "MAX_FLOWS": "max_flows",
+            "RETENTION_MAX_SESSIONS": "retention_max_sessions",
+            "RETENTION_MAX_ALERTS": "retention_max_alerts",
+            "RETENTION_MAX_FLOWS": "retention_max_flows",
+            "RETENTION_MAX_METRICS": "retention_max_metrics",
             "LOG_LEVEL": "log_level",
             "DETECTORS_ENABLED": "detectors_enabled",
             "CORS_ORIGINS": "cors_origins",
