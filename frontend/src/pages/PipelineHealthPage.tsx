@@ -182,12 +182,110 @@ export function PipelineHealthPage() {
       ) : null}
 
       {/* Benchmark Results Panel */}
-      <section className="rounded-lg border border-[#26303d] bg-[#11161d] p-5 space-y-3">
-        <h3 className="text-sm font-medium text-slate-200">Benchmark Results</h3>
+      <section className="rounded-lg border border-[#26303d] bg-[#11161d] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-medium text-slate-200">Benchmark Results</h3>
+          {benchmark?.available && benchmark.source ? (
+            <span className="font-mono text-[11px] text-slate-400">
+              Source: {benchmark.source}
+            </span>
+          ) : null}
+        </div>
         {benchmark?.available && benchmark.data ? (
-          <pre className="overflow-x-auto rounded border border-[#1e2733] bg-[#0b0f14] p-4 font-mono text-xs text-slate-200">
-            {JSON.stringify(benchmark.data, null, 2)}
-          </pre>
+          Array.isArray((benchmark.data as { results?: unknown }).results) ? (
+            <div className="space-y-4">
+              {(() => {
+                const bData = benchmark.data as {
+                  generated_at?: string;
+                  max_peak_rss_mb?: number;
+                  within_memory_budget?: boolean;
+                  environment?: {
+                    cpu_model?: string;
+                    total_ram_gb?: number;
+                    os?: string;
+                    python_version?: string;
+                  };
+                  results: Array<{
+                    dataset: string;
+                    file_size_mb: number;
+                    packets_per_run: number;
+                    packets_per_sec: { median: number; min: number; max: number };
+                    flows_per_sec: { median: number; min: number; max: number };
+                    mbps: { median: number; min: number; max: number };
+                    latency_p50_ms: { median: number };
+                    latency_p95_ms: { median: number };
+                    latency_p99_ms: { median: number };
+                    peak_rss_mb: { median: number; max: number };
+                    dropped_packets: number;
+                    backpressure_events: number;
+                  }>;
+                };
+                return (
+                  <>
+                    <div className="flex flex-wrap gap-4 font-mono text-xs text-slate-400">
+                      <span>CPU: {bData.environment?.cpu_model ?? "—"}</span>
+                      <span>RAM: {bData.environment?.total_ram_gb ?? "—"} GB</span>
+                      <span>OS: {bData.environment?.os ?? "—"}</span>
+                      <span>
+                        Peak RSS: {bData.max_peak_rss_mb ?? "—"} MB (
+                        {bData.within_memory_budget ? "within <2 GB" : "exceeds 2 GB"})
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-[#26303d] text-slate-400">
+                          <tr>
+                            <th className="py-2 pr-3 font-medium">Dataset</th>
+                            <th className="py-2 pr-3 font-medium">Packets</th>
+                            <th className="py-2 pr-3 font-medium">Packets/s (med)</th>
+                            <th className="py-2 pr-3 font-medium">Flows/s (med)</th>
+                            <th className="py-2 pr-3 font-medium">Mbps (med)</th>
+                            <th className="py-2 pr-3 font-medium">p50 / p95 / p99 (ms)</th>
+                            <th className="py-2 pr-3 font-medium">Peak RSS</th>
+                            <th className="py-2 font-medium">Drops / BP</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#1e2733] font-mono">
+                          {bData.results.map((r) => (
+                            <tr key={r.dataset}>
+                              <td className="py-2 pr-3 text-slate-200">{r.dataset}</td>
+                              <td className="py-2 pr-3 tabular-nums text-slate-300">
+                                {r.packets_per_run.toLocaleString()}
+                              </td>
+                              <td className="py-2 pr-3 tabular-nums text-slate-100">
+                                {r.packets_per_sec.median.toLocaleString()}
+                              </td>
+                              <td className="py-2 pr-3 tabular-nums text-slate-200">
+                                {r.flows_per_sec.median.toLocaleString()}
+                              </td>
+                              <td className="py-2 pr-3 tabular-nums text-slate-200">
+                                {r.mbps.median.toFixed(2)}
+                              </td>
+                              <td className="py-2 pr-3 tabular-nums text-slate-300">
+                                {r.latency_p50_ms.median.toFixed(2)} /{" "}
+                                {r.latency_p95_ms.median.toFixed(2)} /{" "}
+                                {r.latency_p99_ms.median.toFixed(2)}
+                              </td>
+                              <td className="py-2 pr-3 tabular-nums text-slate-300">
+                                {r.peak_rss_mb.max.toFixed(1)} MB
+                              </td>
+                              <td className="py-2 tabular-nums text-slate-400">
+                                {r.dropped_packets} / {r.backpressure_events}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          ) : (
+            <pre className="overflow-x-auto rounded border border-[#1e2733] bg-[#0b0f14] p-4 font-mono text-xs text-slate-200">
+              {JSON.stringify(benchmark.data, null, 2)}
+            </pre>
+          )
         ) : (
           <EmptyState
             title="Run the benchmark (Milestone 8)"

@@ -43,6 +43,14 @@ python scripts/dev.py test
 python scripts/dev.py bench
 ```
 
+## Defined Throughput Target (Constraint C4)
+
+Measured via `python scripts/dev.py bench` ([bench/run_benchmark.py](bench/run_benchmark.py)) replaying mixed synthetic captures (`bench/generate_load.py`, 3 repeats per profile) at `max` speed on this Windows 10 host (Intel64 6c/8t, 7.69 GB RAM, Python 3.10.11):
+
+- **Sustained Throughput Demonstrated (`bench_large`, 75,000 packets / 26.18 MB):** **14,116.5 packets/sec** (**39.54 Mbps**, **29.2 flows/sec** median) with **0** dropped packets and **0** backpressure events.
+- **Peak Flow-Creation Rate (`bench_small`, 5,000 packets):** **178.0 flows/sec** (**5,742.4 packets/sec**, **16.06 Mbps** median).
+- **Bounded Latency & Memory:** `p95` alert latency **94.00 ms – 259.20 ms** across profiles; peak RSS **62.5 MB** (under the 2 GB Rule R7 budget). Full results in [docs/benchmark.md](docs/benchmark.md).
+
 ## Limitations
 
 - Read-only passive monitoring cannot request retransmissions, send RST/block packets, or verify bidirectional state when only one link direction is mirrored.

@@ -189,10 +189,11 @@ def cmd_run_all(args: argparse.Namespace) -> int:
         return 0
 
 
-def cmd_bench(_: argparse.Namespace) -> int:
-    """Benchmark command stub (implemented in Milestone 8)."""
-    print("[umbra] bench stub: benchmark harness will be implemented in Milestone 8.")
-    return 0
+def cmd_bench(args: argparse.Namespace, extra: list[str] | None = None) -> int:
+    """Run reproducible streaming benchmark harness (bench/run_benchmark.py)."""
+    py = _require_venv_python()
+    bench_args = [a for a in (extra or []) if a != "--"]
+    return _run([py, "-m", "bench.run_benchmark", *bench_args])
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -217,17 +218,22 @@ def build_parser() -> argparse.ArgumentParser:
     all_p.add_argument("--host", default=None)
     all_p.add_argument("--port", type=int, default=None)
 
-    sub.add_parser("bench", help="Run benchmark suite (stub until Milestone 8)")
+    sub.add_parser(
+        "bench",
+        help="Run benchmark suite (extra flags forwarded to bench/run_benchmark.py)",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args, unknown = parser.parse_known_args(argv)
-    if unknown and args.command != "test":
+    if unknown and args.command not in ("test", "bench"):
         parser.error(f"unrecognized arguments: {' '.join(unknown)}")
     if args.command == "test":
         return cmd_test(args, unknown)
+    if args.command == "bench":
+        return cmd_bench(args, unknown)
     handlers = {
         "setup": cmd_setup,
         "lint": cmd_lint,
@@ -235,7 +241,6 @@ def main(argv: list[str] | None = None) -> int:
         "run-backend": cmd_run_backend,
         "run-frontend": cmd_run_frontend,
         "run-all": cmd_run_all,
-        "bench": cmd_bench,
     }
     return handlers[args.command](args)
 

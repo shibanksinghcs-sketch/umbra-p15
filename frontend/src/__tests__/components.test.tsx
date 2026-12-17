@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AlertFeed } from "../components/AlertFeed";
 import {
   ConfidenceMeter,
@@ -9,6 +9,7 @@ import {
   SeverityBadge,
 } from "../components/Badges";
 import { EmptyState } from "../components/EmptyState";
+import { AnalysisWorkspacePage } from "../pages/AnalysisWorkspacePage";
 import type { Alert } from "../types/umbra";
 
 afterEach(() => {
@@ -103,5 +104,29 @@ describe("UMBRA shared UI components", () => {
       </MemoryRouter>
     );
     expect(screen.getByText("No alerts recorded for this session")).toBeInTheDocument();
+  });
+
+  it("requires explicit data_origin selection on upload form in AnalysisWorkspacePage", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [],
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      render(
+        <MemoryRouter>
+          <AnalysisWorkspacePage />
+        </MemoryRouter>
+      );
+
+      const submitBtn = screen.getByRole("button", { name: /Upload & Start Replay/i });
+      expect(submitBtn).toBeDisabled();
+      expect(screen.getByText(/\* \(Required\)/i)).toBeInTheDocument();
+      const radios = screen.getAllByRole("radio") as HTMLInputElement[];
+      expect(radios.every((r) => !r.checked)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

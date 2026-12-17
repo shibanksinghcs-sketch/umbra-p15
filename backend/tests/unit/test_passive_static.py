@@ -21,6 +21,8 @@ PASSIVE_SCRIPT_FILES = (
     Path("backend/app/core/session_manager.py"),
     Path("scripts/pcap_writer.py"),
     Path("scripts/gen_traffic.py"),
+    Path("bench/generate_load.py"),
+    Path("bench/run_benchmark.py"),
 )
 
 FORBIDDEN_IMPORTS = frozenset(

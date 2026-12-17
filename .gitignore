@@ -19,12 +19,17 @@ htmlcov/
 # Environment & Local Data
 .env
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
 data/uploads/*
 !data/uploads/.gitkeep
 data/samples/*.pcap
 data/samples/*.pcapng
+data/samples/**/*.pcap
+data/samples/**/*.pcapng
+data/samples/bench/
 !data/samples/.gitkeep
 ml/models/*.joblib
 ml/models/*.pkl

@@ -81,6 +81,8 @@ class StreamingPipeline:
                             self.metrics.backpressure_events += 1
                         await self.queue.put(pkt)
                         self.metrics.packets_enqueued += 1
+                        if self.metrics.packets_enqueued % 64 == 0:
+                            await asyncio.sleep(0)
                     self.metrics.queue_depth = self.queue.qsize()
             finally:
                 await self.queue.put(None)
