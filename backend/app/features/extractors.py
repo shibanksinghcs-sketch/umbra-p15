@@ -199,3 +199,58 @@ def compute_size_stats(sizes: list[int]) -> tuple[float, float, float]:
     std_sz = float(np.std(arr, ddof=1)) if len(arr) >= 2 else 0.0
     cv = (std_sz / mean_sz) if mean_sz > 1e-9 else 0.0
     return mean_sz, std_sz, cv
+
+
+DGA_ML_FEATURE_NAMES: tuple[str, ...] = (
+    "qname_len",
+    "max_label_len",
+    "subdomain_depth",
+    "entropy",
+    "digit_ratio",
+    "ngram_anomaly",
+    "vowel_ratio",
+    "max_consonant_run",
+    "hyphen_ratio",
+)
+_VOWELS = frozenset("aeiou")
+_CONSONANTS = frozenset("bcdfghjklmnpqrstvwxyz")
+
+
+def extract_dga_ml_features(qname: str) -> list[float]:
+    """Extract deterministic 9-element lexical feature vector for DGA classification."""
+    lex = dns_lexical_features(qname)
+    cleaned = qname.strip(".").lower()
+    labels = [lbl for lbl in cleaned.split(".") if lbl]
+    target_labels = labels[:-1] if len(labels) >= 2 else labels
+    joined = "".join(target_labels)
+
+    alpha_chars = [ch for ch in joined if "a" <= ch <= "z"]
+    vowel_ratio = (
+        sum(1 for ch in alpha_chars if ch in _VOWELS) / len(alpha_chars)
+        if alpha_chars
+        else 0.0
+    )
+
+    max_run = 0
+    cur_run = 0
+    for ch in joined:
+        if ch in _CONSONANTS:
+            cur_run += 1
+            if cur_run > max_run:
+                max_run = cur_run
+        else:
+            cur_run = 0
+
+    hyphen_ratio = (joined.count("-") / len(joined)) if joined else 0.0
+
+    return [
+        float(lex["qname_len"]),
+        float(lex["max_label_len"]),
+        float(lex["subdomain_depth"]),
+        float(lex["entropy"]),
+        float(lex["digit_ratio"]),
+        float(lex["ngram_anomaly"]),
+        float(vowel_ratio),
+        float(max_run),
+        float(hyphen_ratio),
+    ]

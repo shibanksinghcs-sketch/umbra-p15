@@ -49,6 +49,8 @@ class DgaDnsDetector:
         self.min_confidence = min_confidence
         # Clean hook for Milestone 7 Random Forest DGA model integration
         self.dga_model_scorer = dga_model_scorer
+        if dga_model_scorer is not None:
+            self.model_version = "0.2.0-rf+lexical"
 
     def update(self, window: WindowFeatures) -> list[Alert]:
         if window.scope != "src" or window.window_type != "tumbling_5s":
@@ -172,6 +174,8 @@ class DgaDnsDetector:
                     min(1.0, window.dns_max_digit_ratio / max(self.digit_ratio_threshold, 1e-6)),
                 )
             )
+            if ml_prob is not None:
+                signals.append(WeightedSignal("dga_rf_probability", 0.25, ml_prob))
 
         if is_tunnel:
             tunnel_strength = min(

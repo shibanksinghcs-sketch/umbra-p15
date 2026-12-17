@@ -7,6 +7,7 @@ from app.detectors.base import Detector, DetectorContext
 from app.detectors.beaconing import BeaconingDetector
 from app.detectors.ddos import DdosDetector
 from app.detectors.dga_dns import DgaDnsDetector
+from app.detectors.dga_ml import load_dga_scorer
 from app.detectors.encrypted_malware import EncryptedMalwareDetector
 from app.detectors.exfiltration import ExfiltrationDetector
 from app.detectors.scanning import ScanningDetector
@@ -47,11 +48,12 @@ def build_default_registry(
     context = ctx or DetectorContext()
     enabled = set(cfg.detectors_enabled)
 
+    dga_scorer = load_dga_scorer(cfg.dga_model_path, enabled=cfg.dga_ml_enabled)
     available: dict[str, Detector] = {
         "ddos": DdosDetector(ctx=context),
         "scanning": ScanningDetector(ctx=context),
         "beaconing": BeaconingDetector(ctx=context),
-        "dga_dns": DgaDnsDetector(ctx=context),
+        "dga_dns": DgaDnsDetector(ctx=context, dga_model_scorer=dga_scorer),
         "exfiltration": ExfiltrationDetector(ctx=context),
         "encrypted_malware": EncryptedMalwareDetector(ctx=context),
     }

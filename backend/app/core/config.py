@@ -49,6 +49,8 @@ class Settings(BaseModel):
     retention_max_flows: int = Field(default=50000, ge=100)
     retention_max_metrics: int = Field(default=5000, ge=10)
     log_level: LogLevel = "INFO"
+    dga_ml_enabled: bool = False
+    dga_model_path: Path = Field(default=Path("./ml/models/dga_rf.joblib"))
     detectors_enabled: list[str] = Field(
         default_factory=lambda: [
             "ddos",
@@ -107,6 +109,8 @@ class Settings(BaseModel):
             "RETENTION_MAX_FLOWS": "retention_max_flows",
             "RETENTION_MAX_METRICS": "retention_max_metrics",
             "LOG_LEVEL": "log_level",
+            "DGA_ML_ENABLED": "dga_ml_enabled",
+            "DGA_MODEL_PATH": "dga_model_path",
             "DETECTORS_ENABLED": "detectors_enabled",
             "CORS_ORIGINS": "cors_origins",
         }
