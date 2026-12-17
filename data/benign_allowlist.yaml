@@ -1,0 +1,19 @@
+# Benign periodic traffic allowlist for P3 Beaconing detector.
+# Matching traffic receives a visibility/benign-service confidence discount.
+benign_periodic_ports:
+  - port: 123
+    service: ntp
+    reason: Network Time Protocol periodic clock synchronization
+  - port: 5353
+    service: mdns
+    reason: Multicast DNS periodic service advertisements
+  - port: 67
+    service: dhcp
+    reason: DHCP lease renewal traffic
+  - port: 68
+    service: dhcp-client
+    reason: DHCP client lease renewal traffic
+
+benign_periodic_ips: []
+
+benign_scanner_ips: []

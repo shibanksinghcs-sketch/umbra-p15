@@ -1,0 +1,329 @@
+{
+  "$defs": {
+    "EvidenceItem": {
+      "description": "Single supporting feature/threshold observation for an alert.",
+      "properties": {
+        "feature": {
+          "title": "Feature",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "title": "Value"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "title": "Threshold"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence_level": {
+          "enum": [
+            "observed",
+            "indicator",
+            "inferred"
+          ],
+          "title": "Evidence Level",
+          "type": "string"
+        }
+      },
+      "required": [
+        "feature",
+        "value",
+        "threshold",
+        "description",
+        "evidence_level"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
+    "EvidenceLevelSummary": {
+      "description": "Summary counts of evidence items by level.",
+      "properties": {
+        "observed": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Observed",
+          "type": "integer"
+        },
+        "indicator": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Indicator",
+          "type": "integer"
+        },
+        "inferred": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Inferred",
+          "type": "integer"
+        },
+        "highest": {
+          "default": "observed",
+          "enum": [
+            "observed",
+            "indicator",
+            "inferred"
+          ],
+          "title": "Highest",
+          "type": "string"
+        }
+      },
+      "title": "EvidenceLevelSummary",
+      "type": "object"
+    }
+  },
+  "description": "Standardized UMBRA threat alert emitted by detectors and AlertAggregator.",
+  "properties": {
+    "alert_id": {
+      "minLength": 1,
+      "title": "Alert Id",
+      "type": "string"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "flow_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Flow Id"
+    },
+    "flow_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Flow Ids",
+      "type": "array"
+    },
+    "src_ip": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Src Ip"
+    },
+    "dst_ip": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dst Ip"
+    },
+    "src_port": {
+      "anyOf": [
+        {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Src Port"
+    },
+    "dst_port": {
+      "anyOf": [
+        {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dst Port"
+    },
+    "protocol": {
+      "minLength": 1,
+      "title": "Protocol",
+      "type": "string"
+    },
+    "threat_class": {
+      "enum": [
+        "ddos",
+        "scanning",
+        "beaconing",
+        "dga_dns",
+        "exfiltration",
+        "encrypted_malware"
+      ],
+      "title": "Threat Class",
+      "type": "string"
+    },
+    "severity": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "confidence": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "evidence_level_summary": {
+      "$ref": "#/$defs/EvidenceLevelSummary"
+    },
+    "detector": {
+      "minLength": 1,
+      "title": "Detector",
+      "type": "string"
+    },
+    "model_version": {
+      "minLength": 1,
+      "title": "Model Version",
+      "type": "string"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/EvidenceItem"
+      },
+      "minItems": 1,
+      "title": "Evidence",
+      "type": "array"
+    },
+    "explanation": {
+      "minLength": 1,
+      "title": "Explanation",
+      "type": "string"
+    },
+    "recommended_steps": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Recommended Steps",
+      "type": "array"
+    },
+    "visibility_notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Visibility Notes",
+      "type": "array"
+    },
+    "detection_latency_ms": {
+      "minimum": 0.0,
+      "title": "Detection Latency Ms",
+      "type": "number"
+    },
+    "data_origin": {
+      "default": "SYNTHETIC",
+      "enum": [
+        "REAL_CAPTURE",
+        "SYNTHETIC",
+        "LIVE"
+      ],
+      "title": "Data Origin",
+      "type": "string"
+    },
+    "session_id": {
+      "default": "default",
+      "minLength": 1,
+      "title": "Session Id",
+      "type": "string"
+    },
+    "first_evidence_ts": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "First Evidence Ts"
+    },
+    "last_evidence_ts": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Evidence Ts"
+    },
+    "confidence_breakdown": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Confidence Breakdown",
+      "type": "object"
+    }
+  },
+  "required": [
+    "alert_id",
+    "timestamp",
+    "protocol",
+    "threat_class",
+    "severity",
+    "confidence",
+    "evidence_level_summary",
+    "detector",
+    "model_version",
+    "evidence",
+    "explanation",
+    "detection_latency_ms"
+  ],
+  "title": "Alert",
+  "type": "object"
+}

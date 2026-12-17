@@ -1,0 +1,78 @@
+# UMBRA Compliance Matrix
+
+Status legend (per Rule R1):
+- `NOT_STARTED` — Not yet implemented.
+- `IMPLEMENTED_UNVERIFIED` — Implemented, awaiting passing test verification.
+- `VERIFIED` — Implemented and verified by passing tests run in this repository.
+
+## Mandatory Constraints (C1–C5)
+
+| ID | Requirement | Component | File(s) | Test(s) | Status |
+|---|---|---|---|---|---|
+| C1 | Read-only ingest; no outbound packets, DNS lookups, probes, or handshakes | Ingest & Detectors | `backend/app/{ingest,parsing,flows,windows,features,detectors,alerts}/` | [test_passive_static.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/unit/test_passive_static.py) | `VERIFIED` |
+| C2 | No payload decryption; TLS/QUIC metadata only | Parser & Encrypted Malware Detector | `backend/app/parsing/parser.py`, `backend/app/detectors/` | [test_parser.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/unit/test_parser.py) (parser metadata verified; P6 pending M7) | `IMPLEMENTED_UNVERIFIED` |
+| C3 | Streaming incremental processing with bounded latency | Pipeline, Queues, WindowManager | `backend/app/ingest/`, `backend/app/flows/`, `backend/app/windows/`, `docs/latency.md` | [test_streaming_memory.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/integration/test_streaming_memory.py), [test_window_manager.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/unit/test_window_manager.py) (`/api/metrics` & percentiles pending M5) | `IMPLEMENTED_UNVERIFIED` |
+| C4 | Defined & measured throughput target (flows/sec, Mbps) | Benchmark Harness | `bench/run_benchmark.py`, `docs/benchmark.md` | Real benchmark run (M8) | `NOT_STARTED` |
+| C5 | Standardized alert schema (timestamp, flow ID, class, confidence, evidence) | Alert Schema & Aggregator | `backend/app/schemas/alert.py`, `docs/alert_schema.json` | [test_detectors_p1_p4.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/unit/test_detectors_p1_p4.py), [test_m4_end_to_end.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/e2e/test_m4_end_to_end.py) | `VERIFIED` |
+
+## Threat Classes (a–f)
+
+| ID | Threat Class | Detector / Component | File(s) | Test(s) | Status |
+|---|---|---|---|---|---|
+| a | Volumetric / protocol DDoS (SYN flood, UDP amplification, spoofed-source) | P1 DDoS Detector | `backend/app/detectors/ddos.py` | [test_detectors_p1_p4.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/unit/test_detectors_p1_p4.py), [test_m4_end_to_end.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/e2e/test_m4_end_to_end.py) | `VERIFIED` |
+| b | Botnet C2 beaconing (periodicity, inter-arrival, jitter) | P3 Beaconing Detector | `backend/app/detectors/beaconing.py`, `data/benign_allowlist.yaml` | [test_detectors_p1_p4.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/unit/test_detectors_p1_p4.py), [test_m4_end_to_end.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/e2e/test_m4_end_to_end.py) | `VERIFIED` |
+| c | DGA domains and DNS tunnelling | P4 DGA/DNS Detector + ML classifier | `backend/app/detectors/dga_dns.py`, `ml/train_dga.py` | Rule/lexical verified in M4; M7 RF model + `docs/validation.md` pending | `IMPLEMENTED_UNVERIFIED` |
+| d | Malware in encrypted sessions (TLS/QUIC metadata, JA3/JA3S/JA4) | P6 Encrypted Malware Detector | `backend/app/detectors/`, `data/ja3_blocklist.csv`, `ml/train_tls_seq.py` | Unit tests + ML evaluation + e2e (M7) | `NOT_STARTED` |
+| e | Reconnaissance and port scanning (horizontal/vertical) | P2 Scanning Detector | `backend/app/detectors/scanning.py` | [test_detectors_p1_p4.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/unit/test_detectors_p1_p4.py), [test_m4_end_to_end.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/e2e/test_m4_end_to_end.py) | `VERIFIED` |
+| f | Data exfiltration (asymmetric flow volume, byte ratios) | P5 Exfiltration Detector | `backend/app/detectors/` | Positive, negative, look-alike, insufficient-evidence, e2e (M7) | `NOT_STARTED` |
+
+## Deliverables & Differentiators
+
+| ID | Item | Component | File(s) | Test(s) | Status |
+|---|---|---|---|---|---|
+| DEL-1 | Streaming ingest, parsing, flow table, feature extraction, inference, alerts | Backend Pipeline | `backend/app/{ingest,parsing,flows,windows,features,detectors,alerts}/` | M2–M4 passing; P5–P6 pending M7 | `IMPLEMENTED_UNVERIFIED` |
+| DEL-2 | Documentation of models, features, scoring, latency, validation, limitations | Documentation | `docs/{scoring,latency,limitations}.md`, `docs/alert_schema.json` | Partial (`scoring`, `latency`, `limitations`, `alert_schema` written; M5–M8 docs pending) | `IMPLEMENTED_UNVERIFIED` |
+| DEL-3 | Visualization dashboard of live/replayed detections with severity & confidence | Frontend Dashboard | `frontend/src/` | Typecheck, build, UI verification against API (M6) | `NOT_STARTED` |
+| DEL-4 | Local API, persistence, session control, metrics, report export | Backend API & Storage | `backend/app/{api,storage,reporting}/` | API & e2e report tests (M5/M8) | `NOT_STARTED` |
+| D1 | Visibility-aware confidence scoring | Scoring & Detectors | `backend/app/alerts/scoring.py`, `docs/scoring.md` | P1–P4 verified; P5–P6 & UI breakdown pending M6–M7 | `IMPLEMENTED_UNVERIFIED` |
+| D2 | Evidence timeline & feature-vs-threshold charts | Alert Schema & Frontend | `backend/app/schemas/alert.py`, `frontend/src/pages/AlertDetailPage.tsx` | Alert schema fields verified; frontend timeline pending M6 | `IMPLEMENTED_UNVERIFIED` |
+| D3 | Streaming adaptive EWMA baselines with warm-up | Feature Extractors | `backend/app/features/ewma.py` | [test_ewma.py](file:///c:/Users/Shivank/Desktop/P15/backend/tests/unit/test_ewma.py) | `VERIFIED` |
+
+## Foundation & Scaffolding (Milestone 1)
+
+| ID | Item | Component | File(s) | Test(s) | Status |
+|---|---|---|---|---|---|
+| M1-1 | Project structure, `.env.example`, `pyproject.toml`, `Makefile` | Repo Scaffolding | `pyproject.toml`, `Makefile`, `.env.example` | `ruff`, `mypy`, `pytest` | `VERIFIED` |
+| M1-2 | Config loader & payload-redacting structured JSON logging | Core | `backend/app/core/{config,logging}.py` | `backend/tests/unit/test_m1_foundation.py` | `VERIFIED` |
+| M1-3 | FastAPI app with local-only default bind, strict CORS, `/api/health` | Health API | `backend/app/{main,api/health,schemas/health}.py` | `backend/tests/unit/test_m1_foundation.py` | `VERIFIED` |
+| M1-4 | React + TypeScript + Vite + Tailwind dark shell with 5 route pages | Frontend Shell | `frontend/src/` | `npm run typecheck && npm run build` | `VERIFIED` |
+
+## Ingest, Parsing, FlowTable & Streaming (Milestone 2)
+
+| ID | Item | Component | File(s) | Test(s) | Status |
+|---|---|---|---|---|---|
+| M2-1 | Cross-platform task runner & updated README | Tooling | `scripts/dev.py`, `README.md` | `python scripts/dev.py lint/typecheck/test/bench` | `VERIFIED` |
+| M2-2 | `PacketSource` protocol & lazy `PcapReplaySource` (pcap + pcapng, 1x/10x/max, pause/resume/stop) | Ingest | `backend/app/ingest/{base,pcap_source}.py` | `backend/tests/integration/test_ingest_pipeline.py` | `VERIFIED` |
+| M2-3 | `dpkt`-based `PacketParser` (Ethernet, 802.1Q/1ad VLAN, SLL/SLL2, Raw IP, Loopback, IPv4/IPv6, TCP/UDP/DNS/TLS/QUIC, fragments, malformed counters) | Parsing | `backend/app/parsing/parser.py`, `backend/app/schemas/packet.py` | `backend/tests/unit/test_parser.py` | `VERIFIED` |
+| M2-4 | Directional `FlowTable` (idle/active timeouts, LRU eviction, `reverse_seen`, first-20 packet sequence, Welford IAT stats) | Flows | `backend/app/flows/table.py` | `backend/tests/unit/test_flow_table.py` | `VERIFIED` |
+| M2-5 | Bounded `asyncio.Queue` `StreamingPipeline` with backpressure/drop metrics & O(1) memory streaming replay | Streaming Pipeline | `backend/app/ingest/pipeline.py`, `scripts/pcap_writer.py` | `backend/tests/integration/{test_ingest_pipeline,test_streaming_memory}.py` | `VERIFIED` |
+| M2-6 | Static check verifying zero outbound sockets, DNS resolution, or HTTP clients in passive modules | Passive Guarantee | `backend/app/{ingest,parsing,flows,schemas}/` | `backend/tests/unit/test_passive_static.py` | `VERIFIED` |
+
+## Windows, Features & EWMA Baselines (Milestone 3)
+
+| ID | Item | Component | File(s) | Test(s) | Status |
+|---|---|---|---|---|---|
+| M3-1 | Event-time `WindowManager` (tumbling 5s + sliding 60s across `global`, `src`, `dst`, `pair_port`) with LRU eviction & replay-speed invariance | Windows | `backend/app/windows/manager.py`, `backend/app/schemas/window.py` | `backend/tests/unit/test_window_manager.py` | `VERIFIED` |
+| M3-2 | Streaming feature extractors (rates, SYN/ACK ratios, source-IP entropy, fan-out, IAT/FFT periodicity, packet size stats, DNS lexical, byte ratios) | Features | `backend/app/features/extractors.py` | `backend/tests/unit/test_window_manager.py` | `VERIFIED` |
+| M3-3 | Per-host & per-subnet EWMA adaptive baselines with warm-up suppression | Baselines | `backend/app/features/ewma.py` | `backend/tests/unit/test_ewma.py` | `VERIFIED` |
+
+## Detectors P1–P4, Alerting & Synthetic Ground-Truth (Milestone 4)
+
+| ID | Item | Component | File(s) | Test(s) | Status |
+|---|---|---|---|---|---|
+| M4-1 | Detector protocol, registry & visibility-aware confidence scoring | Detectors & Scoring | `backend/app/detectors/{base,registry}.py`, `backend/app/alerts/scoring.py`, `docs/scoring.md` | `backend/tests/unit/test_detectors_p1_p4.py` | `VERIFIED` |
+| M4-2 | P1–P4 Detectors (`ddos`, `scanning`, `beaconing`, `dga_dns`) + `data/benign_allowlist.yaml` | Detectors | `backend/app/detectors/{ddos,scanning,beaconing,dga_dns}.py`, `data/benign_allowlist.yaml` | `backend/tests/unit/test_detectors_p1_p4.py` | `VERIFIED` |
+| M4-3 | `AlertAggregator` (dedupe, merge, cooldown, severity escalation) | Alerts | `backend/app/alerts/aggregator.py` | `backend/tests/unit/test_detectors_p1_p4.py` | `VERIFIED` |
+| M4-4 | Pydantic v2 `Alert` schema & exported `docs/alert_schema.json` | Alert Schema | `backend/app/schemas/alert.py`, `docs/alert_schema.json` | `backend/tests/unit/test_detectors_p1_p4.py` | `VERIFIED` |
+| M4-5 | File-only synthetic PCAP + JSON manifest generator & e2e ground-truth suite | Traffic Gen & E2E | `scripts/gen_traffic.py`, `backend/tests/e2e/test_m4_end_to_end.py` | `backend/tests/e2e/test_m4_end_to_end.py` | `VERIFIED` |
+| M4-6 | Latency definition (`docs/latency.md`), spec archive (`docs/SPEC.md`), and limitations (`docs/limitations.md`) | Documentation | `docs/{latency,SPEC,limitations}.md` | Reviewed & aligned with `base.py` / `pipeline.py` | `VERIFIED` |
