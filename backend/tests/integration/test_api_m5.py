@@ -42,6 +42,13 @@ def test_upload_validation_and_cors(tmp_path: Path) -> None:
             data={"data_origin": "LIVE"},
         )
         assert res_bad_origin.status_code == 422
+
+        res_blank_origin = client.post(
+            "/api/sessions",
+            files={"file": ("capture.pcap", valid_head, "application/octet-stream")},
+            data={"data_origin": "   "},
+        )
+        assert res_blank_origin.status_code == 422
         assert not list((tmp_path / "uploads").glob("*"))
 
         # 1) Invalid extension rejected
@@ -206,6 +213,88 @@ def test_sample_session_endpoints_filters_metrics_and_report(tmp_path: Path) -> 
         assert report["session"]["session_id"] == session_id
         assert len(report["alerts"]) >= 1
         assert client.get("/api/reports/unknown.json").status_code == 404
+
+        # Printable HTML report
+        html_resp = client.get(f"/api/reports/{session_id}.html")
+        assert html_resp.status_code == 200
+        assert "text/html" in html_resp.headers.get("content-type", "")
+        html_body = html_resp.text
+        assert session_id in html_body
+        assert "SYNTHETIC" in html_body
+        assert "What could not be observed" in html_body
+        assert "Pipeline Health" in html_body
+        assert "suspicious indicators" in html_body
+        assert "First evidence:" in html_body
+        assert "Last evidence:" in html_body
+        assert client.get("/api/reports/unknown.html").status_code == 404
+
+
+def test_html_report_escapes_untrusted_text(tmp_path: Path) -> None:
+    from datetime import datetime, timezone
+
+    from app.reporting.html_report import render_html_report
+    from app.schemas.alert import Alert, EvidenceItem, summarize_evidence_levels
+    from app.schemas.api import (
+        MetricsSnapshotSchema,
+        SessionJsonReport,
+        SessionRecord,
+        StatsResponse,
+    )
+
+    now = datetime.now(timezone.utc)
+    ev = [
+        EvidenceItem(
+            feature="dns_qname",
+            value="<script>alert(1)</script>",
+            threshold="benign",
+            description="Test <b>escape</b>",
+            evidence_level="observed",
+        )
+    ]
+    alert = Alert(
+        alert_id="a-xss-1",
+        timestamp=now,
+        flow_id="f1",
+        flow_ids=["f1"],
+        src_ip="10.0.0.1",
+        dst_ip="10.0.0.2",
+        protocol="UDP",
+        threat_class="dga_dns",
+        severity="low",
+        confidence=0.5,
+        evidence_level_summary=summarize_evidence_levels(ev),
+        detector="dga_dns",
+        model_version="test",
+        evidence=ev,
+        explanation="<img src=x onerror=alert(2)>",
+        visibility_notes=["<script>note</script>"],
+        recommended_steps=["Verify <i>domain</i>"],
+        detection_latency_ms=1.0,
+        data_origin="SYNTHETIC",
+        session_id="ses-xss",
+    )
+    report = SessionJsonReport(
+        generated_at=now,
+        session=SessionRecord(
+            session_id="ses-xss",
+            status="completed",
+            source_type="upload",
+            source_path="/tmp/x.pcap",
+            filename="<svg/onload=alert(3)>.pcap",
+            speed="max",
+            data_origin="SYNTHETIC",
+            created_at=now,
+        ),
+        stats=StatsResponse(session_id="ses-xss", data_origin="SYNTHETIC"),
+        metrics=MetricsSnapshotSchema(session_id="ses-xss", timestamp=now),
+        alerts=[alert],
+    )
+    html_out = render_html_report(report)
+    assert "<script>alert(1)</script>" not in html_out
+    assert "<img src=x onerror=alert(2)>" not in html_out
+    assert "<svg/onload=alert(3)>" not in html_out
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_out
+    assert "&lt;img src=x onerror=alert(2)&gt;" in html_out
 
 
 def test_session_pause_resume_and_stop(tmp_path: Path) -> None:

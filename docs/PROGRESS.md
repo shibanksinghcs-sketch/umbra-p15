@@ -20,3 +20,13 @@
   - Added unit tests (`backend/tests/unit/test_detectors_p5_p6.py`), JA3 reference vector + GREASE tests in `test_parser.py`, and expanded `test_m4_end_to_end.py` to verify all 6 detectors across all 12 synthetic scenarios.
 - **Verified:** `ruff` (51 source files), `mypy`, `tsc --noEmit`, `pytest` (42 passed).
 - **Next:** Phase 3 (`ml/train_dga.py`, `ml/evaluate.py`, real-capture check, `docs/validation.md`, DGA ML hook behind config flag).
+
+## Phase A: Required Deliverables
+- **Done:**
+  - Added printable, HTML-escaped report renderer (`backend/app/reporting/html_report.py`) and `GET /api/reports/{session_id}.html` endpoint (`backend/app/api/reports.py`).
+  - Added `getHtmlReportUrl` (`frontend/src/api/client.ts`) and "Download report" button in `frontend/src/pages/AnalysisWorkspacePage.tsx`.
+  - Updated `README.md` (mermaid architecture, Windows `scripts/dev.py` setup/run/test/bench/gen_traffic, verbatim `docs/benchmark.md` throughput table, alert schema, PS compliance summary, limitations).
+  - Updated `docs/limitations.md` to match the 6-detector codebase and wrote 5-minute `docs/demo_script.md`.
+  - Confirmed `data_origin` is required (`REAL_CAPTURE` | `SYNTHETIC`) on both upload endpoint and form; added blank-origin 422 test, HTML report integration test, and XSS escaping test in `backend/tests/integration/test_api_m5.py`.
+- **Verified:** `python scripts/dev.py lint` (0 errors), `python scripts/dev.py typecheck` (mypy 53 files + `tsc --noEmit`), `npm --prefix frontend run build` (built, 738 kB chunk warning to fix in Phase B7), `python scripts/dev.py test` (43 passed).
+- **Next:** Phase B (Security-operations UI upgrade).

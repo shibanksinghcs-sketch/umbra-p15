@@ -1,58 +1,181 @@
 # UMBRA — Passive Threat Intelligence for One-Way Networks
 
-UMBRA is a passive, read-only, streaming network threat-detection prototype built for problem statement **P15: AI-Based Detection of Cyber Threats in Unidirectional IP Traffic**.
+UMBRA is a passive, read-only, streaming network threat-detection prototype built for hackathon problem statement **P15: AI-Based Detection of Cyber Threats in Unidirectional IP Traffic**.
 
-## Design Principles
+It observes a one-way stream of IP traffic (such as a passive mirror or hardware data diode), tracks directional flows, extracts streaming statistical and protocol-metadata features, runs six threat detectors under one interface, computes visibility-aware confidence scores, and streams alerts with evidence timelines to a local React dashboard and printable reports.
 
-- **Strictly Passive (C1):** Read-only ingest with zero outbound packets, probes, active DNS lookups, or handshake completions.
-- **Metadata Only (C2):** TLS and QUIC sessions are analyzed from unencrypted handshake/packet metadata only — never decrypted.
-- **Streaming Pipeline (C3):** Incremental packet-by-packet processing via bounded asyncio queues with measured latency and backpressure visibility.
-- **Unidirectional Awareness (R4):** Flow keys are directional as observed; missing return paths are explicitly recorded as visibility notes and reflected in confidence scores.
+> **Important analytical principle:** UMBRA reports *suspicious indicators* consistent with threat classes — scores are **not** proof of a confirmed attack. All synthetic datasets are explicitly labelled `SYNTHETIC`.
 
-## Quick Start
+---
 
-> **Note:** UMBRA is under active milestone development. Use the cross-platform runner [scripts/dev.py](scripts/dev.py) on Windows, macOS, and Linux (the [Makefile](Makefile) remains available as an optional shortcut on POSIX systems).
+## Architecture Summary
 
-### Setup
+```mermaid
+flowchart LR
+    A["PacketSource<br/>(PcapReplaySource / Flow API)"] --> B["PacketParser<br/>(dpkt, no decryption)"]
+    B --> C["Bounded asyncio.Queue<br/>(backpressure / drop counters)"]
+    C --> D["Directional FlowTable<br/>(5-tuple, LRU, reverse_seen)"]
+    D --> E["WindowManager<br/>(5s tumbling / 60s sliding)"]
+    E --> F["FeatureExtractors &<br/>EWMA Adaptive Baselines"]
+    F --> G["DetectorRegistry<br/>(P1–P6 Detectors)"]
+    G --> H["AlertAggregator<br/>(dedupe, merge, escalate)"]
+    H --> I["SQLite Repository<br/>(SQLAlchemy)"]
+    H --> J["WebSocket Hub<br/>(/ws/alerts, /ws/stats)"]
+    I --> K["FastAPI REST API<br/>(127.0.0.1:8000)"]
+    J --> L["React Dashboard<br/>(127.0.0.1:5173)"]
+    K --> L
+    K --> M["Printable HTML & JSON<br/>Session Reports"]
+```
 
-```bash
+- **Strictly Passive (C1):** Read-only ingest with zero outbound sockets, active DNS lookups, reverse lookups, probes, or handshake completions (verified statically by `backend/tests/unit/test_passive_static.py`).
+- **Metadata Only (C2):** TLS and QUIC sessions are inspected from unencrypted handshake/packet metadata (SNI, cipher suites, extensions, JA3/JA3S/JA4, packet sizes, inter-arrival timing) — never decrypted.
+- **Streaming Pipeline (C3):** Event-time windowing (`pkt.ts`), bounded `asyncio.Queue`, backpressure/drop metrics, and per-alert latency percentiles (`p50`/`p95`/`p99`).
+- **Unidirectional Correctness (R4):** Flow keys are directional as observed. When reverse traffic (SYN-ACK/ACK, RST, DNS responses, inbound bytes) is unavailable, detectors lower confidence and record explicit `visibility_notes` (*"What could not be observed"*).
+
+---
+
+## Windows Setup & Run Steps
+
+Use the cross-platform runner [scripts/dev.py](scripts/dev.py) (works on Windows PowerShell, macOS, and Linux). No Docker, GPU, or paid APIs required.
+
+### 1. Setup
+
+Creates `.venv`, installs backend + dev dependencies (`pyproject.toml`), and runs `npm install` in `frontend/`:
+
+```powershell
 python scripts/dev.py setup
 ```
 
-### Run (Development)
+Optionally copy `.env.example` to `.env` to override defaults (`APP_HOST=127.0.0.1`, `APP_PORT=8000`, `QUEUE_MAXSIZE=10000`, `DGA_ML_ENABLED=false`, etc.).
 
-Run both backend (`127.0.0.1:8000`) and frontend (`127.0.0.1:5173`) together:
+### 2. Run the App
 
-```bash
+Start both the FastAPI backend (`http://127.0.0.1:8000`) and Vite frontend (`http://127.0.0.1:5173`):
+
+```powershell
 python scripts/dev.py run-all
 ```
 
-Or start them individually:
+Or run them in separate terminals:
 
-```bash
+```powershell
 python scripts/dev.py run-backend --reload
 python scripts/dev.py run-frontend
 ```
 
-### Checks & Benchmarks
+### 3. Generate Synthetic Sample Captures (File-Only)
 
-```bash
+Generate labelled `SYNTHETIC` PCAPs and `.manifest.json` ground-truth files into `data/samples/`:
+
+```powershell
+.venv\Scripts\python.exe -m scripts.gen_traffic --out-dir data/samples --scenario all --seed 42
+```
+
+To generate a single scenario (e.g., `syn_flood`, `spoofed_flood`, `udp_amplification`, `port_scan_vertical`, `port_scan_horizontal`, `beaconing_jittered`, `dga_dns`, `dns_tunnel`, `exfiltration`, `encrypted_malware`, `benign_background`, `benign_periodic`):
+
+```powershell
+.venv\Scripts\python.exe -m scripts.gen_traffic --out-dir data/samples --scenario syn_flood --seed 42
+```
+
+`scripts/gen_traffic.py` writes PCAP files strictly to disk — it never sends packets onto a network interface.
+
+### 4. Run Tests, Lint & Typecheck
+
+```powershell
 python scripts/dev.py lint
 python scripts/dev.py typecheck
 python scripts/dev.py test
+```
+
+Frontend unit tests and production build:
+
+```powershell
+cd frontend
+npm test
+npm run build
+```
+
+### 5. Run the Benchmark
+
+Generate mixed synthetic load profiles (`small` 5k / `medium` 25k / `large` 75k packets), replay each 3 times through the real streaming pipeline, and update `docs/benchmark.md` + `docs/benchmark.json`:
+
+```powershell
 python scripts/dev.py bench
 ```
 
-## Defined Throughput Target (Constraint C4)
+---
 
-Measured via `python scripts/dev.py bench` ([bench/run_benchmark.py](bench/run_benchmark.py)) replaying mixed synthetic captures (`bench/generate_load.py`, 3 repeats per profile) at `max` speed on this Windows 10 host (Intel64 6c/8t, 7.69 GB RAM, Python 3.10.11):
+## Measured Throughput (Constraint C4)
 
-- **Sustained Throughput Demonstrated (`bench_large`, 75,000 packets / 26.18 MB):** **14,116.5 packets/sec** (**39.54 Mbps**, **29.2 flows/sec** median) with **0** dropped packets and **0** backpressure events.
-- **Peak Flow-Creation Rate (`bench_small`, 5,000 packets):** **178.0 flows/sec** (**5,742.4 packets/sec**, **16.06 Mbps** median).
-- **Bounded Latency & Memory:** `p95` alert latency **94.00 ms – 259.20 ms** across profiles; peak RSS **62.5 MB** (under the 2 GB Rule R7 budget). Full results in [docs/benchmark.md](docs/benchmark.md).
+All numbers below are copied verbatim from [docs/benchmark.md](docs/benchmark.md) (generated by `bench/run_benchmark.py` on `2026-12-17T13:10:50.543676+00:00`).
+
+- **Host:** Intel64 Family 6 Model 154 Stepping 4, GenuineIntel (6 physical / 8 logical cores), 7.69 GB RAM, Windows 10 (AMD64), Python 3.10.11
+- **Detectors Enabled:** `ddos, scanning, beaconing, dga_dns, exfiltration, encrypted_malware`
+- **Memory Budget (Rule R7):** Peak RSS `62.48 MB` (within `< 2048 MB` target: `True`)
+
+| Dataset | Size (MB) | Packets | Duration (s) | Packets/sec | Flows/sec | Mbps | p50 / p95 / p99 Latency (ms) | Peak RSS (MB) | Drops / Backpressure |
+|---|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| `small (bench_small)` | 1.74 | 5,000 | 0.87 [0.82–1.05] | 5,742.4 [4,776.9–6,111.4] | 178.0 [148.1–189.4] | 16.06 [13.36–17.09] | 78.00 / 94.00 / 101.68 | 54.0 [53.8–54.0] | 0 / 0 |
+| `medium (bench_medium)` | 8.73 | 25,000 | 2.04 [1.97–2.17] | 12,226.0 [11,514.3–12,688.6] | 75.8 [71.4–78.7] | 34.23 [32.24–35.53] | 110.00 / 141.00 / 141.00 | 57.5 [57.4–57.6] | 0 / 0 |
+| `large (bench_large)` | 26.18 | 75,000 | 5.31 [4.49–11.46] | 14,116.5 [6,543.9–16,692.8] | 29.2 [13.5–34.5] | 39.54 [18.33–46.75] | 203.00 / 259.20 / 288.64 | 62.4 [62.2–62.5] | 0 / 0 |
+
+Numbers are measured directly on this host against `SYNTHETIC` mixed captures replayed at `max` speed.
+
+---
+
+## Standardized Alert Schema (Constraint C5)
+
+Every alert is validated by Pydantic v2 (`backend/app/schemas/alert.py`) and exported to [docs/alert_schema.json](docs/alert_schema.json).
+
+Core fields:
+
+- **Identity & timing:** `alert_id`, `timestamp`, `session_id`, `data_origin` (`REAL_CAPTURE | SYNTHETIC | LIVE`), `detection_latency_ms`
+- **Network tuple:** `flow_id`, `flow_ids[]`, `src_ip`, `dst_ip`, `src_port`, `dst_port`, `protocol`
+- **Classification & scoring:** `threat_class` (`ddos | scanning | beaconing | dga_dns | exfiltration | encrypted_malware`), `severity` (`low | medium | high | critical`), `confidence` (`0..1`), `confidence_breakdown`, `detector`, `model_version`
+- **Explainability & unidirectional awareness:** `evidence[]` (`feature`, `value`, `threshold`, `description`, `evidence_level`: `observed | indicator | inferred`), `evidence_level_summary`, `first_evidence_ts`, `last_evidence_ts`, `explanation`, `visibility_notes[]`, `recommended_steps[]`
+
+Printable HTML and structured JSON reports are served at:
+- `GET /api/reports/{session_id}.html`
+- `GET /api/reports/{session_id}.json`
+
+---
+
+## Problem Statement Compliance Summary
+
+See [docs/compliance_matrix.md](docs/compliance_matrix.md) for the full file- and test-level mapping.
+
+| Requirement | Description | Status |
+|---|---|---|
+| **C1** | Read-only passive ingest; no outbound packets, DNS, probes, or handshakes | `VERIFIED` |
+| **C2** | No payload decryption; TLS/QUIC metadata only | `VERIFIED` |
+| **C3** | Streaming incremental pipeline with bounded latency & metrics | `VERIFIED` |
+| **C4** | Defined & measured throughput target from real runs | `VERIFIED` |
+| **C5** | Standardized alert schema (Pydantic v2 + `docs/alert_schema.json`) | `VERIFIED` |
+| **a** | Volumetric / protocol DDoS (SYN flood, UDP amplification, spoofed-source) | `VERIFIED` |
+| **b** | Botnet C2 beaconing (periodicity, inter-arrival, jitter, allowlist) | `VERIFIED` |
+| **c** | DGA domains & DNS tunnelling (lexical/entropy/n-gram + optional RF hook) | `IMPLEMENTED_UNVERIFIED` (rule-based verified; public-data RF training pending dataset) |
+| **d** | Malware in encrypted sessions (TLS/QUIC metadata, JA3/JA3S/JA4) | `VERIFIED` |
+| **e** | Reconnaissance & port scanning (horizontal / vertical) | `VERIFIED` |
+| **f** | Data exfiltration (asymmetric flow volume, byte ratios, EWMA baseline) | `VERIFIED` |
+
+---
 
 ## Limitations
 
-- Read-only passive monitoring cannot request retransmissions, send RST/block packets, or verify bidirectional state when only one link direction is mirrored.
-- Encrypted payload contents (TLS/QUIC) are never inspected or decrypted.
-- Detailed model, benchmark, and dataset limitations will be documented in `docs/limitations.md` as milestones progress.
+See [docs/limitations.md](docs/limitations.md) for the full list. Key points:
+
+- One-way captures may lack return-path packets (TCP SYN-ACK/ACK, RST, DNS responses, reverse byte counts); detectors lower confidence and record visibility notes rather than guessing.
+- TLS/QUIC payloads are never decrypted; QUIC inspection is best-effort for long headers only.
+- `data/ja3_blocklist.csv` ships with a small labelled `EXAMPLE` list for offline verification — operators should import current feeds (e.g., abuse.ch SSLBL) locally.
+- Thresholds are heuristic defaults tuned for laptop-scale synthetic windows; synthetic results do **not** imply real-world detection accuracy.
+- IPv4/IPv6 fragments are counted and skipped rather than reassembled.
+
+## Documentation Index
+
+- [docs/compliance_matrix.md](docs/compliance_matrix.md) — Full requirement-to-test mapping
+- [docs/demo_script.md](docs/demo_script.md) — 5-minute demo walkthrough
+- [docs/benchmark.md](docs/benchmark.md) — Generated benchmark measurements
+- [docs/limitations.md](docs/limitations.md) — Honest technical and evaluation limitations
+- [docs/scoring.md](docs/scoring.md) — Visibility-aware confidence scoring formula and weights
+- [docs/latency.md](docs/latency.md) — Bounded latency definition and instrumentation
+- [docs/alert_schema.json](docs/alert_schema.json) — Exported JSON Schema for alerts

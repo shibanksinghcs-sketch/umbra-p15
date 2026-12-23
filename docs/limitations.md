@@ -1,20 +1,32 @@
 # UMBRA Known Limitations
 
-This document tracks technical, operational, and test-coverage limitations of the UMBRA prototype. It will be expanded as milestones progress.
+This document records the honest technical, operational, dataset, and evaluation limitations of the UMBRA prototype.
 
-## Architectural & Passive-Only Constraints
+## 1. Architectural & Passive-Only Constraints (C1, C2)
 
-- **Unidirectional visibility:** In a data-diode or one-way mirror deployment, return-path packets (TCP SYN-ACK/ACKs, DNS responses, inbound/outbound byte symmetry) may be absent. Detectors explicitly lower confidence and emit `visibility_notes` when required reverse evidence is missing rather than treating absence of responses as proof of attack.
-- **No active verification:** UMBRA never sends probes, performs active DNS or reverse-DNS lookups, completes handshakes, or injects inline blocks.
-- **No payload decryption:** TLS and QUIC traffic are analyzed solely from unencrypted handshake/packet metadata (e.g., SNI, cipher suites, extensions, packet sizes, inter-arrival timing). QUIC metadata support is best-effort for long headers only.
+- **Unidirectional visibility:** In a hardware data diode or one-way mirror deployment, return-path packets (TCP SYN-ACK/ACK, RST/ICMP responses, DNS response codes such as NXDOMAIN, inbound byte counts) may be completely absent. Detectors never assume reverse packets exist; instead, they record `reverse_seen` as a feature, lower confidence via deterministic visibility discounts, and emit `visibility_notes` (*"What could not be observed"*).
+- **No active verification or mitigation:** UMBRA never transmits packets, sends probes, resolves DNS or reverse-DNS, completes handshakes, or pushes inline blocks.
+- **No payload decryption:** TLS and QUIC sessions are analysed solely from unencrypted handshake/packet metadata (SNI, cipher suites, extensions, JA3/JA3S/JA4 fingerprints, packet-size sequences, and inter-arrival timing). QUIC metadata support is best-effort for long headers only and does not parse encrypted 1-RTT payloads.
+- **Upload origin self-attestation:** For uploaded PCAP/PCAPNG files, `POST /api/sessions` strictly requires `data_origin` (`REAL_CAPTURE` or `SYNTHETIC`), but the backend cannot cryptographically verify whether an uploaded capture actually came from a real tap versus a generator.
 
-## Capture & Format Limits
+## 2. Capture, Parsing & Pipeline Limits
 
-- **IP fragmentation:** IPv4 and IPv6 fragments are counted (`fragmented`, `skipped`) and skipped rather than reassembled, keeping memory strictly bounded.
-- **Mixed-link-type PCAPNG (UNTESTED):** `_iter_pcapng_records` parses multiple Interface Description Blocks (`IDB`s) and tracks per-interface `(linktype, ts_divisor, ts_offset)`, but mixed-link-type multi-IDB PCAPNG files have **not yet been tested** against real or synthetic captures.
+- **IP fragmentation:** IPv4 and IPv6 fragments are counted (`skipped` / `fragmented`) and skipped rather than reassembled to keep memory usage strictly bounded.
+- **Mixed-link-type PCAPNG (UNTESTED):** `PcapReplaySource` parses multiple Interface Description Blocks (`IDB`s) and tracks per-interface `(linktype, ts_divisor, ts_offset)`, but mixed-link-type multi-IDB PCAPNG captures have not been tested end-to-end.
+- **Live sniff mode:** `LiveSniffSource` is optional and not required for the replay prototype; live packet-drop behavior under sustained line-rate bursts has not been benchmarked on a physical NIC or mirror port.
+- **Storage retention & sampling:** SQLite (`flows_summary`, `alerts`, `metrics_snapshots`) enforces configurable retention caps (`RETENTION_MAX_*`) to protect disk usage on laptop hardware. Older sessions or flow summaries may be pruned after reaching limits.
+- **Replay speed vs. wall-clock rate:** Throughput benchmarks in `docs/benchmark.md` are measured at `speed='max'` against local synthetic PCAPs on a single Windows 10 laptop (`Python 3.10.11`), not against multi-gigabit enterprise traffic or hardware taps.
 
-## Detection & ML Scope (Updated through Milestone 4)
+## 3. Detection, Blocklists & ML Scope
 
-- **Detectors P5 (Exfiltration) and P6 (Encrypted Malware):** Scheduled for Milestone 7; not yet implemented.
-- **DGA Random Forest classifier:** Rule- and lexical-feature scoring is implemented in Milestone 4; the trained Random Forest classifier (`ml/train_dga.py`) and generated validation metrics (`docs/validation.md`) are scheduled for Milestone 7.
-- **Threshold calibration:** Initial detector thresholds are heuristic defaults documented in `docs/scoring.md` and have not yet been evaluated against external public PCAP corpora (e.g., CTU-13, MAWI, CIC-IDS2017).
+- **Rule-based / heuristic thresholds:** All six detectors (`ddos`, `scanning`, `beaconing`, `dga_dns`, `exfiltration`, `encrypted_malware`) use heuristic defaults calibrated for 5s tumbling / 60s sliding windows on laptop-scale captures (see `docs/scoring.md`). Operational deployments must recalibrate thresholds against local link baselines.
+- **Synthetic results do not imply real-world accuracy:** End-to-end validation in `backend/tests/e2e/test_m4_end_to_end.py` tests labelled `SYNTHETIC` scenarios generated by `scripts/gen_traffic.py`. Passing synthetic scenarios confirms pipeline wiring and detector logic — it does **not** establish false-positive or false-negative rates on production networks.
+- **DGA Random Forest classifier:** `backend/app/detectors/dga_ml.py` supports loading a trained scikit-learn model behind `DGA_ML_ENABLED=true`, falling back to lexical/statistical rules when disabled or absent. Unless public datasets (e.g., Tranco + a public DGA corpus) are placed under `data/` and `ml/train_dga.py` is run locally, no trained model ships with the repository.
+- **Example JA3 blocklist:** `data/ja3_blocklist.csv` ships with a small labelled `EXAMPLE` blocklist solely for offline verification (including the reference TLS ClientHello fingerprint). It is **not** a production threat-intelligence feed; operators must import real feeds offline.
+- **Benign allowlists:** `data/benign_allowlist.yaml` covers common benign periodic/exfil examples (e.g., NTP on UDP/123) but is intentionally minimal and site-independent.
+- **No external real-capture validation shipped:** Because large public PCAPs (e.g., CTU-13, MAWI, CIC-IDS2017) are not committed to Git, real-capture validation results are only present in `docs/validation.md` when a user supplies a `REAL_CAPTURE` PCAP locally.
+- **PDF export:** Printable HTML reports (`GET /api/reports/{session}.html`) include print-ready `@media print` styling for browser "Print / Save PDF". Direct server-side `.pdf` binary generation is not implemented to keep dependencies minimal (no headless browser or Cairo/WeasyPrint requirement).
+
+## 4. Analytical Caveat
+
+Confidence scores represent weighted combinations of *suspicious indicators* discounted for missing unidirectional visibility. They never prove malicious intent, attribution, or compromise.

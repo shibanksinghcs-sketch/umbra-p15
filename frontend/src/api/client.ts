@@ -231,3 +231,7 @@ export async function fetchBenchmark(signal?: AbortSignal): Promise<BenchmarkRes
 export function getJsonReportUrl(sessionId: string): string {
   return `/api/reports/${encodeURIComponent(sessionId)}.json`;
 }
+
+export function getHtmlReportUrl(sessionId: string): string {
+  return `/api/reports/${encodeURIComponent(sessionId)}.html`;
+}

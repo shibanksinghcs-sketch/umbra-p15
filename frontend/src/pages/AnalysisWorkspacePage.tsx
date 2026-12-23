@@ -4,6 +4,7 @@ import {
   fetchSamples,
   fetchSession,
   fetchSessions,
+  getHtmlReportUrl,
   getJsonReportUrl,
   pauseSession,
   resumeSession,
@@ -364,11 +365,18 @@ export function AnalysisWorkspacePage() {
                 ) : null}
 
                 <a
+                  href={getHtmlReportUrl(activeSession.session_id)}
+                  download={`${activeSession.session_id}.html`}
+                  className="rounded border border-sky-700/70 bg-sky-950/60 px-3 py-1.5 text-xs font-medium text-sky-100 hover:bg-sky-900/70"
+                >
+                  Download report
+                </a>
+                <a
                   href={getJsonReportUrl(activeSession.session_id)}
                   download={`${activeSession.session_id}.json`}
                   className="rounded border border-[#2f3d4f] bg-[#1b2430] px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-[#253243]"
                 >
-                  Download JSON Report
+                  JSON Report
                 </a>
                 <Link
                   to="/"
