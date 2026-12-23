@@ -1,13 +1,14 @@
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
   Legend,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { TOKENS, TOOLTIP_STYLE } from "../theme/tokens";
 import type { TrafficPoint } from "../types/umbra";
 
 interface ThroughputChartProps {
@@ -17,7 +18,7 @@ interface ThroughputChartProps {
 export function ThroughputChart({ points }: ThroughputChartProps) {
   if (points.length === 0) {
     return (
-      <div className="flex h-60 items-center justify-center rounded border border-dashed border-[#26303d] text-xs text-slate-500">
+      <div className="flex h-64 items-center justify-center rounded border border-dashed border-[#283446] text-xs text-[#7c8ba1]">
         No throughput samples recorded yet for this session.
       </div>
     );
@@ -31,43 +32,59 @@ export function ThroughputChart({ points }: ThroughputChartProps) {
   }));
 
   return (
-    <div className="h-60 w-full">
+    <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
-          <CartesianGrid stroke="#1e2733" strokeDasharray="3 3" />
-          <XAxis dataKey="relSec" stroke="#64748b" fontSize={11} />
-          <YAxis yAxisId="left" stroke="#64748b" fontSize={11} />
-          <YAxis yAxisId="right" orientation="right" stroke="#64748b" fontSize={11} />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "#0f141b",
-              borderColor: "#2b3746",
-              color: "#e2e8f0",
-              fontSize: "12px",
-            }}
+        <AreaChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
+          <CartesianGrid stroke={TOKENS.chart.grid} strokeDasharray="3 3" vertical={false} />
+          <XAxis
+            dataKey="relSec"
+            stroke={TOKENS.chart.axis}
+            fontSize={11}
+            tickLine={false}
+            axisLine={{ stroke: TOKENS.border.default }}
           />
-          <Legend wrapperStyle={{ fontSize: "12px" }} />
-          <Line
+          <YAxis
+            yAxisId="left"
+            stroke={TOKENS.chart.axis}
+            fontSize={11}
+            tickLine={false}
+            axisLine={false}
+          />
+          <YAxis
+            yAxisId="right"
+            orientation="right"
+            stroke={TOKENS.chart.axis}
+            fontSize={11}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip contentStyle={TOOLTIP_STYLE} />
+          <Legend wrapperStyle={{ fontSize: "11px", color: TOKENS.text.secondary }} />
+          <Area
             yAxisId="left"
             type="monotone"
             dataKey="pps"
             name="Packets / s"
-            stroke="#60a5fa"
-            strokeWidth={2}
-            dot={false}
-            isAnimationActive={false}
-          />
-          <Line
-            yAxisId="right"
-            type="monotone"
-            dataKey="kbps"
-            name="kbps"
-            stroke="#94a3b8"
+            stroke={TOKENS.accent.base}
+            fill={TOKENS.accent.base}
+            fillOpacity={0.14}
             strokeWidth={1.75}
             dot={false}
             isAnimationActive={false}
           />
-        </LineChart>
+          <Area
+            yAxisId="right"
+            type="monotone"
+            dataKey="kbps"
+            name="kbps"
+            stroke={TOKENS.chart.secondarySeries}
+            fill={TOKENS.chart.secondarySeries}
+            fillOpacity={0.1}
+            strokeWidth={1.5}
+            dot={false}
+            isAnimationActive={false}
+          />
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   );

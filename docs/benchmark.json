@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T13:10:50.543676+00:00",
+  "generated_at": "2026-12-23T15:13:10.765688+00:00",
   "environment": {
     "cpu_model": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
     "cpu_cores_physical": 6,
@@ -18,7 +18,7 @@
   ],
   "queue_maxsize": 10000,
   "max_flows": 100000,
-  "max_peak_rss_mb": 62.48,
+  "max_peak_rss_mb": 66.17,
   "within_memory_budget": true,
   "results": [
     {
@@ -27,104 +27,104 @@
       "file_size_mb": 1.743,
       "packets_per_run": 5000,
       "flows_per_run": 155,
-      "alerts_per_run": 53,
+      "alerts_per_run": 58,
       "repeats": 3,
       "duration_sec": {
-        "median": 0.871,
-        "min": 0.818,
-        "max": 1.047
+        "median": 0.924,
+        "min": 0.909,
+        "max": 1.05
       },
       "packets_per_sec": {
-        "median": 5742.42,
-        "min": 4776.85,
-        "max": 6111.4
+        "median": 5411.25,
+        "min": 4760.13,
+        "max": 5501.9
       },
       "flows_per_sec": {
-        "median": 178.02,
-        "min": 148.08,
-        "max": 189.45
+        "median": 167.75,
+        "min": 147.56,
+        "max": 170.56
       },
       "mbps": {
-        "median": 16.058,
-        "min": 13.358,
-        "max": 17.09
+        "median": 15.132,
+        "min": 13.311,
+        "max": 15.385
       },
       "latency_p50_ms": {
-        "median": 78.0,
+        "median": 79.0,
         "min": 78.0,
-        "max": 78.0
+        "max": 79.0
       },
       "latency_p95_ms": {
-        "median": 94.0,
+        "median": 109.0,
+        "min": 94.0,
+        "max": 111.4
+      },
+      "latency_p99_ms": {
+        "median": 109.0,
         "min": 94.0,
         "max": 125.0
       },
-      "latency_p99_ms": {
-        "median": 101.68,
-        "min": 94.0,
-        "max": 141.0
-      },
       "peak_rss_mb": {
-        "median": 53.96,
-        "min": 53.77,
-        "max": 54.04
+        "median": 57.45,
+        "min": 56.69,
+        "max": 57.48
       },
       "rss_growth_mb": {
-        "median": 0.15,
-        "min": 0.07,
-        "max": 9.07
+        "median": 1.46,
+        "min": 0.8,
+        "max": 9.26
       },
       "dropped_packets": 0,
       "backpressure_events": 0,
       "trials": [
         {
-          "duration_sec": 1.0467,
+          "duration_sec": 1.0504,
           "packets_processed": 5000,
           "flows_created": 155,
-          "alerts_emitted": 53,
+          "alerts_emitted": 58,
           "bytes_total": 1747723,
-          "packets_per_sec": 4776.85,
-          "flows_per_sec": 148.08,
-          "mbps": 13.358,
-          "latency_p50_ms": 78.0,
-          "latency_p95_ms": 125.0,
-          "latency_p99_ms": 141.0,
-          "peak_rss_mb": 53.77,
-          "rss_growth_mb": 9.07,
+          "packets_per_sec": 4760.13,
+          "flows_per_sec": 147.56,
+          "mbps": 13.311,
+          "latency_p50_ms": 79.0,
+          "latency_p95_ms": 111.4,
+          "latency_p99_ms": 125.0,
+          "peak_rss_mb": 56.69,
+          "rss_growth_mb": 9.26,
           "dropped_packets": 0,
           "backpressure_events": 0
         },
         {
-          "duration_sec": 0.8707,
+          "duration_sec": 0.924,
           "packets_processed": 5000,
           "flows_created": 155,
-          "alerts_emitted": 53,
+          "alerts_emitted": 58,
           "bytes_total": 1747723,
-          "packets_per_sec": 5742.42,
-          "flows_per_sec": 178.02,
-          "mbps": 16.058,
-          "latency_p50_ms": 78.0,
+          "packets_per_sec": 5411.25,
+          "flows_per_sec": 167.75,
+          "mbps": 15.132,
+          "latency_p50_ms": 79.0,
           "latency_p95_ms": 94.0,
           "latency_p99_ms": 94.0,
-          "peak_rss_mb": 53.96,
-          "rss_growth_mb": 0.15,
+          "peak_rss_mb": 57.48,
+          "rss_growth_mb": 1.46,
           "dropped_packets": 0,
           "backpressure_events": 0
         },
         {
-          "duration_sec": 0.8181,
+          "duration_sec": 0.9088,
           "packets_processed": 5000,
           "flows_created": 155,
-          "alerts_emitted": 53,
+          "alerts_emitted": 58,
           "bytes_total": 1747723,
-          "packets_per_sec": 6111.4,
-          "flows_per_sec": 189.45,
-          "mbps": 17.09,
+          "packets_per_sec": 5501.9,
+          "flows_per_sec": 170.56,
+          "mbps": 15.385,
           "latency_p50_ms": 78.0,
-          "latency_p95_ms": 94.0,
-          "latency_p99_ms": 101.68,
-          "peak_rss_mb": 54.04,
-          "rss_growth_mb": 0.07,
+          "latency_p95_ms": 109.0,
+          "latency_p99_ms": 109.0,
+          "peak_rss_mb": 57.45,
+          "rss_growth_mb": 0.8,
           "dropped_packets": 0,
           "backpressure_events": 0
         }
@@ -136,104 +136,104 @@
       "file_size_mb": 8.726,
       "packets_per_run": 25000,
       "flows_per_run": 155,
-      "alerts_per_run": 73,
+      "alerts_per_run": 103,
       "repeats": 3,
       "duration_sec": {
-        "median": 2.045,
-        "min": 1.97,
-        "max": 2.171
+        "median": 2.321,
+        "min": 2.039,
+        "max": 2.362
       },
       "packets_per_sec": {
-        "median": 12226.05,
-        "min": 11514.33,
-        "max": 12688.61
+        "median": 10773.74,
+        "min": 10584.94,
+        "max": 12263.17
       },
       "flows_per_sec": {
-        "median": 75.8,
-        "min": 71.39,
-        "max": 78.67
+        "median": 66.8,
+        "min": 65.63,
+        "max": 76.03
       },
       "mbps": {
-        "median": 34.232,
-        "min": 32.239,
-        "max": 35.527
+        "median": 30.165,
+        "min": 29.637,
+        "max": 34.336
       },
       "latency_p50_ms": {
-        "median": 110.0,
+        "median": 109.0,
         "min": 94.0,
-        "max": 125.0
+        "max": 140.0
       },
       "latency_p95_ms": {
         "median": 141.0,
         "min": 125.0,
-        "max": 203.0
+        "max": 219.0
       },
       "latency_p99_ms": {
         "median": 141.0,
-        "min": 129.2,
-        "max": 203.0
+        "min": 125.0,
+        "max": 219.0
       },
       "peak_rss_mb": {
-        "median": 57.48,
-        "min": 57.4,
-        "max": 57.58
+        "median": 60.96,
+        "min": 60.84,
+        "max": 61.04
       },
       "rss_growth_mb": {
-        "median": 1.71,
-        "min": 1.7,
-        "max": 3.37
+        "median": 1.81,
+        "min": 1.74,
+        "max": 4.26
       },
       "dropped_packets": 0,
       "backpressure_events": 0,
       "trials": [
         {
-          "duration_sec": 2.0448,
+          "duration_sec": 2.3618,
           "packets_processed": 25000,
           "flows_created": 155,
-          "alerts_emitted": 73,
+          "alerts_emitted": 103,
           "bytes_total": 8749679,
-          "packets_per_sec": 12226.05,
-          "flows_per_sec": 75.8,
-          "mbps": 34.232,
-          "latency_p50_ms": 110.0,
+          "packets_per_sec": 10584.94,
+          "flows_per_sec": 65.63,
+          "mbps": 29.637,
+          "latency_p50_ms": 140.0,
           "latency_p95_ms": 141.0,
           "latency_p99_ms": 141.0,
-          "peak_rss_mb": 57.4,
-          "rss_growth_mb": 3.37,
+          "peak_rss_mb": 60.84,
+          "rss_growth_mb": 4.26,
           "dropped_packets": 0,
           "backpressure_events": 0
         },
         {
-          "duration_sec": 1.9703,
+          "duration_sec": 2.3205,
           "packets_processed": 25000,
           "flows_created": 155,
-          "alerts_emitted": 73,
+          "alerts_emitted": 103,
           "bytes_total": 8749679,
-          "packets_per_sec": 12688.61,
-          "flows_per_sec": 78.67,
-          "mbps": 35.527,
+          "packets_per_sec": 10773.74,
+          "flows_per_sec": 66.8,
+          "mbps": 30.165,
+          "latency_p50_ms": 109.0,
+          "latency_p95_ms": 219.0,
+          "latency_p99_ms": 219.0,
+          "peak_rss_mb": 60.96,
+          "rss_growth_mb": 1.74,
+          "dropped_packets": 0,
+          "backpressure_events": 0
+        },
+        {
+          "duration_sec": 2.0386,
+          "packets_processed": 25000,
+          "flows_created": 155,
+          "alerts_emitted": 103,
+          "bytes_total": 8749679,
+          "packets_per_sec": 12263.17,
+          "flows_per_sec": 76.03,
+          "mbps": 34.336,
           "latency_p50_ms": 94.0,
           "latency_p95_ms": 125.0,
-          "latency_p99_ms": 129.2,
-          "peak_rss_mb": 57.48,
-          "rss_growth_mb": 1.7,
-          "dropped_packets": 0,
-          "backpressure_events": 0
-        },
-        {
-          "duration_sec": 2.1712,
-          "packets_processed": 25000,
-          "flows_created": 155,
-          "alerts_emitted": 73,
-          "bytes_total": 8749679,
-          "packets_per_sec": 11514.33,
-          "flows_per_sec": 71.39,
-          "mbps": 32.239,
-          "latency_p50_ms": 125.0,
-          "latency_p95_ms": 203.0,
-          "latency_p99_ms": 203.0,
-          "peak_rss_mb": 57.58,
-          "rss_growth_mb": 1.71,
+          "latency_p99_ms": 125.0,
+          "peak_rss_mb": 61.04,
+          "rss_growth_mb": 1.81,
           "dropped_packets": 0,
           "backpressure_events": 0
         }
@@ -245,104 +245,104 @@
       "file_size_mb": 26.185,
       "packets_per_run": 75000,
       "flows_per_run": 155,
-      "alerts_per_run": 9,
+      "alerts_per_run": 46,
       "repeats": 3,
       "duration_sec": {
-        "median": 5.313,
-        "min": 4.493,
-        "max": 11.461
+        "median": 5.046,
+        "min": 4.583,
+        "max": 5.108
       },
       "packets_per_sec": {
-        "median": 14116.45,
-        "min": 6543.87,
-        "max": 16692.78
+        "median": 14863.9,
+        "min": 14684.02,
+        "max": 16365.61
       },
       "flows_per_sec": {
-        "median": 29.17,
-        "min": 13.52,
-        "max": 34.5
+        "median": 30.72,
+        "min": 30.35,
+        "max": 33.82
       },
       "mbps": {
-        "median": 39.537,
-        "min": 18.328,
-        "max": 46.753
+        "median": 41.631,
+        "min": 41.127,
+        "max": 45.837
       },
       "latency_p50_ms": {
-        "median": 203.0,
-        "min": 125.0,
-        "max": 343.0
+        "median": 110.0,
+        "min": 109.0,
+        "max": 125.0
       },
       "latency_p95_ms": {
-        "median": 259.2,
-        "min": 206.0,
-        "max": 809.4
+        "median": 141.0,
+        "min": 141.0,
+        "max": 141.0
       },
       "latency_p99_ms": {
-        "median": 288.64,
-        "min": 215.6,
-        "max": 874.68
+        "median": 141.0,
+        "min": 141.0,
+        "max": 158.05
       },
       "peak_rss_mb": {
-        "median": 62.42,
-        "min": 62.22,
-        "max": 62.48
+        "median": 66.05,
+        "min": 65.51,
+        "max": 66.17
       },
       "rss_growth_mb": {
-        "median": 3.59,
-        "min": 3.04,
-        "max": 6.26
+        "median": 4.44,
+        "min": 3.59,
+        "max": 6.24
       },
       "dropped_packets": 0,
       "backpressure_events": 0,
       "trials": [
         {
-          "duration_sec": 4.493,
+          "duration_sec": 5.1076,
           "packets_processed": 75000,
           "flows_created": 155,
-          "alerts_emitted": 9,
+          "alerts_emitted": 46,
           "bytes_total": 26257445,
-          "packets_per_sec": 16692.78,
-          "flows_per_sec": 34.5,
-          "mbps": 46.753,
+          "packets_per_sec": 14684.02,
+          "flows_per_sec": 30.35,
+          "mbps": 41.127,
+          "latency_p50_ms": 109.0,
+          "latency_p95_ms": 141.0,
+          "latency_p99_ms": 141.0,
+          "peak_rss_mb": 65.51,
+          "rss_growth_mb": 6.24,
+          "dropped_packets": 0,
+          "backpressure_events": 0
+        },
+        {
+          "duration_sec": 5.0458,
+          "packets_processed": 75000,
+          "flows_created": 155,
+          "alerts_emitted": 46,
+          "bytes_total": 26257445,
+          "packets_per_sec": 14863.9,
+          "flows_per_sec": 30.72,
+          "mbps": 41.631,
           "latency_p50_ms": 125.0,
-          "latency_p95_ms": 206.0,
-          "latency_p99_ms": 215.6,
-          "peak_rss_mb": 62.22,
-          "rss_growth_mb": 6.26,
+          "latency_p95_ms": 141.0,
+          "latency_p99_ms": 141.0,
+          "peak_rss_mb": 66.17,
+          "rss_growth_mb": 4.44,
           "dropped_packets": 0,
           "backpressure_events": 0
         },
         {
-          "duration_sec": 5.313,
+          "duration_sec": 4.5828,
           "packets_processed": 75000,
           "flows_created": 155,
-          "alerts_emitted": 9,
+          "alerts_emitted": 46,
           "bytes_total": 26257445,
-          "packets_per_sec": 14116.45,
-          "flows_per_sec": 29.17,
-          "mbps": 39.537,
-          "latency_p50_ms": 203.0,
-          "latency_p95_ms": 259.2,
-          "latency_p99_ms": 288.64,
-          "peak_rss_mb": 62.42,
+          "packets_per_sec": 16365.61,
+          "flows_per_sec": 33.82,
+          "mbps": 45.837,
+          "latency_p50_ms": 110.0,
+          "latency_p95_ms": 141.0,
+          "latency_p99_ms": 158.05,
+          "peak_rss_mb": 66.05,
           "rss_growth_mb": 3.59,
-          "dropped_packets": 0,
-          "backpressure_events": 0
-        },
-        {
-          "duration_sec": 11.4611,
-          "packets_processed": 75000,
-          "flows_created": 155,
-          "alerts_emitted": 9,
-          "bytes_total": 26257445,
-          "packets_per_sec": 6543.87,
-          "flows_per_sec": 13.52,
-          "mbps": 18.328,
-          "latency_p50_ms": 343.0,
-          "latency_p95_ms": 809.4,
-          "latency_p99_ms": 874.68,
-          "peak_rss_mb": 62.48,
-          "rss_growth_mb": 3.04,
           "dropped_packets": 0,
           "backpressure_events": 0
         }

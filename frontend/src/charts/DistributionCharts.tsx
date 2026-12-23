@@ -8,19 +8,17 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-
-const SEVERITY_BAR_COLORS: Record<string, string> = {
-  low: "#64748b",
-  medium: "#d97706",
-  high: "#ea580c",
-  critical: "#e11d48",
-};
+import { SEVERITY_COLORS, TOKENS, TOOLTIP_STYLE } from "../theme/tokens";
+import type { Severity } from "../types/umbra";
 
 export function ProtocolMixChart({ mix }: { mix: Record<string, number> }) {
-  const entries = Object.entries(mix).map(([name, packets]) => ({ name, packets }));
+  const entries = Object.entries(mix)
+    .map(([name, packets]) => ({ name, packets }))
+    .sort((a, b) => b.packets - a.packets);
+
   if (entries.length === 0) {
     return (
-      <div className="flex h-48 items-center justify-center rounded border border-dashed border-[#26303d] text-xs text-slate-500">
+      <div className="flex h-48 items-center justify-center rounded border border-dashed border-[#283446] text-xs text-[#7c8ba1]">
         No protocol counts recorded yet.
       </div>
     );
@@ -30,18 +28,29 @@ export function ProtocolMixChart({ mix }: { mix: Record<string, number> }) {
     <div className="h-48 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={entries} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-          <CartesianGrid stroke="#1e2733" strokeDasharray="3 3" />
-          <XAxis dataKey="name" stroke="#64748b" fontSize={11} />
-          <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "#0f141b",
-              borderColor: "#2b3746",
-              color: "#e2e8f0",
-              fontSize: "12px",
-            }}
+          <CartesianGrid stroke={TOKENS.chart.grid} strokeDasharray="3 3" vertical={false} />
+          <XAxis
+            dataKey="name"
+            stroke={TOKENS.chart.axis}
+            fontSize={11}
+            tickLine={false}
+            axisLine={{ stroke: TOKENS.border.default }}
           />
-          <Bar dataKey="packets" name="Packets" fill="#475569" isAnimationActive={false} />
+          <YAxis
+            stroke={TOKENS.chart.axis}
+            fontSize={11}
+            allowDecimals={false}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip contentStyle={TOOLTIP_STYLE} />
+          <Bar
+            dataKey="packets"
+            name="Packets"
+            fill={TOKENS.chart.secondarySeries}
+            radius={[3, 3, 0, 0]}
+            isAnimationActive={false}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -53,14 +62,17 @@ export function SeverityDistributionChart({
 }: {
   distribution: Record<string, number>;
 }) {
-  const order = ["low", "medium", "high", "critical"];
-  const entries = order
-    .map((sev) => ({ name: sev.toUpperCase(), key: sev, count: distribution[sev] ?? 0 }))
-    .filter((d) => d.count > 0);
+  const order: Severity[] = ["low", "medium", "high", "critical"];
+  const entries = order.map((sev) => ({
+    name: sev.toUpperCase(),
+    key: sev,
+    count: distribution[sev] ?? 0,
+  }));
+  const hasAny = entries.some((d) => d.count > 0);
 
-  if (entries.length === 0) {
+  if (!hasAny) {
     return (
-      <div className="flex h-48 items-center justify-center rounded border border-dashed border-[#26303d] text-xs text-slate-500">
+      <div className="flex h-48 items-center justify-center rounded border border-dashed border-[#283446] text-xs text-[#7c8ba1]">
         No alerts emitted for this session.
       </div>
     );
@@ -70,23 +82,25 @@ export function SeverityDistributionChart({
     <div className="h-48 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={entries} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-          <CartesianGrid stroke="#1e2733" strokeDasharray="3 3" />
-          <XAxis dataKey="name" stroke="#64748b" fontSize={11} />
-          <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "#0f141b",
-              borderColor: "#2b3746",
-              color: "#e2e8f0",
-              fontSize: "12px",
-            }}
+          <CartesianGrid stroke={TOKENS.chart.grid} strokeDasharray="3 3" vertical={false} />
+          <XAxis
+            dataKey="name"
+            stroke={TOKENS.chart.axis}
+            fontSize={11}
+            tickLine={false}
+            axisLine={{ stroke: TOKENS.border.default }}
           />
-          <Bar dataKey="count" name="Alerts" isAnimationActive={false}>
+          <YAxis
+            stroke={TOKENS.chart.axis}
+            fontSize={11}
+            allowDecimals={false}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip contentStyle={TOOLTIP_STYLE} />
+          <Bar dataKey="count" name="Alerts" radius={[3, 3, 0, 0]} isAnimationActive={false}>
             {entries.map((entry) => (
-              <Cell
-                key={entry.key}
-                fill={SEVERITY_BAR_COLORS[entry.key] ?? "#64748b"}
-              />
+              <Cell key={entry.key} fill={SEVERITY_COLORS[entry.key].hex} />
             ))}
           </Bar>
         </BarChart>

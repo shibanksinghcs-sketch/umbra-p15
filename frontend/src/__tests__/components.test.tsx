@@ -9,6 +9,7 @@ import {
   SeverityBadge,
 } from "../components/Badges";
 import { EmptyState } from "../components/EmptyState";
+import { SessionProvider } from "../context/SessionContext";
 import { AnalysisWorkspacePage } from "../pages/AnalysisWorkspacePage";
 import type { Alert } from "../types/umbra";
 
@@ -104,6 +105,24 @@ describe("UMBRA shared UI components", () => {
       </MemoryRouter>
     );
     expect(screen.getByText("No alerts recorded for this session")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Start a replay/i })).toBeInTheDocument();
+  });
+
+  it("renders EmptyState action link when provided", () => {
+    render(
+      <MemoryRouter>
+        <EmptyState
+          title="Nothing yet"
+          description="Empty description."
+          actionLabel="Start a replay"
+          actionTo="/analysis"
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("link", { name: /Start a replay/i })).toHaveAttribute(
+      "href",
+      "/analysis"
+    );
   });
 
   it("requires explicit data_origin selection on upload form in AnalysisWorkspacePage", async () => {
@@ -115,9 +134,11 @@ describe("UMBRA shared UI components", () => {
 
     try {
       render(
-        <MemoryRouter>
-          <AnalysisWorkspacePage />
-        </MemoryRouter>
+        <SessionProvider>
+          <MemoryRouter>
+            <AnalysisWorkspacePage />
+          </MemoryRouter>
+        </SessionProvider>
       );
 
       const submitBtn = screen.getByRole("button", { name: /Upload & Start Replay/i });

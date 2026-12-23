@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { TOKENS, TOOLTIP_STYLE } from "../theme/tokens";
 import type { EvidenceItem } from "../types/umbra";
 
 export function FeatureThresholdChart({ evidence }: { evidence: EvidenceItem[] }) {
@@ -17,13 +18,12 @@ export function FeatureThresholdChart({ evidence }: { evidence: EvidenceItem[] }
 
   if (numericItems.length === 0) {
     return (
-      <div className="flex h-48 items-center justify-center rounded border border-dashed border-[#26303d] text-xs text-slate-500">
+      <div className="flex h-48 items-center justify-center rounded border border-dashed border-[#283446] text-xs text-[#7c8ba1]">
         No numeric feature-vs-threshold pairs on this alert.
       </div>
     );
   }
 
-  // Normalize each pair to threshold = 1.0 (when threshold > 0) so mixed scales plot legibly
   const chartData = numericItems.map((item) => {
     const val = Number(item.value);
     const thr = Number(item.threshold);
@@ -42,16 +42,22 @@ export function FeatureThresholdChart({ evidence }: { evidence: EvidenceItem[] }
       <div className="h-56 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
-            <CartesianGrid stroke="#1e2733" strokeDasharray="3 3" />
-            <XAxis dataKey="feature" stroke="#64748b" fontSize={11} />
-            <YAxis stroke="#64748b" fontSize={11} />
+            <CartesianGrid stroke={TOKENS.chart.grid} strokeDasharray="3 3" vertical={false} />
+            <XAxis
+              dataKey="feature"
+              stroke={TOKENS.chart.axis}
+              fontSize={11}
+              tickLine={false}
+              axisLine={{ stroke: TOKENS.border.default }}
+            />
+            <YAxis
+              stroke={TOKENS.chart.axis}
+              fontSize={11}
+              tickLine={false}
+              axisLine={false}
+            />
             <Tooltip
-              contentStyle={{
-                backgroundColor: "#0f141b",
-                borderColor: "#2b3746",
-                color: "#e2e8f0",
-                fontSize: "12px",
-              }}
+              contentStyle={TOOLTIP_STYLE}
               formatter={(value: number, name: string, item) => {
                 const payload = item?.payload as
                   | { rawObserved?: number; rawThreshold?: number }
@@ -62,23 +68,25 @@ export function FeatureThresholdChart({ evidence }: { evidence: EvidenceItem[] }
                 return [`${value}x (raw: ${payload?.rawThreshold ?? value})`, name];
               }}
             />
-            <Legend wrapperStyle={{ fontSize: "12px" }} />
+            <Legend wrapperStyle={{ fontSize: "11px", color: TOKENS.text.secondary }} />
             <Bar
               dataKey="observedRatio"
               name="Observed / Threshold"
               fill="#d97706"
+              radius={[3, 3, 0, 0]}
               isAnimationActive={false}
             />
             <Bar
               dataKey="thresholdRatio"
               name="Threshold Baseline (1.0x)"
               fill="#475569"
+              radius={[3, 3, 0, 0]}
               isAnimationActive={false}
             />
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-[11px] text-slate-500">
+      <p className="text-[11px] text-[#7c8ba1]">
         Values are shown as multiples of each feature&apos;s threshold (1.0x = threshold) so metrics with different units share one axis. Hover bars for raw values.
       </p>
     </div>
